@@ -35,7 +35,8 @@ kaiHEN gives homebrew full access to the system, including the NAND. These check
 project's programs can touch:
 
 - **Write guard.** OpenMW can only create, delete, rename or write files in its own folders on the SD
-  card. The game data and everything else are read-only to it. The guard covers all code in the program.
+  card, plus the graphics driver's profile log, `sdmc:/config/ouncevk/profile.log`. The game data and
+  everything else are read-only to it. The guard covers all code in the program.
   `openmw/switch/README.md` lists the folders.
 - **Policy tests.** `scripts/test-host.sh` tests the write rules on Linux with AddressSanitizer and
   UndefinedBehaviorSanitizer. The tests cover `..`, `\`, `:`, upper case, trailing dots and spaces,
