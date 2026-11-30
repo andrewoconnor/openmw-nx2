@@ -26,6 +26,40 @@ You need Podman or Docker. The build container needs at least 12 GB of memory to
    Copy the contents of `build/openmw/sdcard` to the root of the SD card. `openmw/switch/README.md`
    explains how to install the game data.
 
+`scripts/build-openmw.sh` runs the host tests first and the audit last. CI runs every step on each push
+(`.github/workflows/build.yml`).
+
+## File system safety
+
+kaiHEN gives homebrew full access to the system, including the NAND. These checks limit what this
+project's programs can touch:
+
+- **Write guard.** OpenMW can only create, delete, rename or write files in its own folders on the SD
+  card. The game data and everything else are read-only to it. The guard covers all code in the program.
+  `openmw/switch/README.md` lists the folders.
+- **Policy tests.** `scripts/test-host.sh` tests the write rules on Linux with AddressSanitizer and
+  UndefinedBehaviorSanitizer. The tests cover `..`, `\`, `:`, upper case, trailing dots and spaces,
+  repeated slashes and very deep paths.
+- **Binary audit.** `scripts/audit-elf.sh` checks each linked program. It fails when the program:
+  - contains a file system opener other than the SD card's, such as for NAND partitions, save data or
+    system data;
+  - contains any other privileged system function, such as for content, tickets, fuses, settings,
+    clocks, power or process memory;
+  - contains a libounce or libkaihen function that is not in `security/platform-api.allow`;
+  - calls a file system function without going through the write guard (OpenMW only);
+  - includes a library that calls file system or IPC services directly and is not in
+    `security/raw-ipc.allow` (OpenMW only).
+- **Audit tests.** `scripts/test-audit.sh` builds small programs that break these rules, and checks
+  that the audit rejects each one. They are never run.
+
+To accept a new platform function after reviewing it, rebuild the allowlist from all the programs:
+
+    scripts/container.sh scripts/audit-elf.sh --update-allowlist build/openmw/openmw.elf build/examples/*/*.elf
+
+The Ounce examples are unmodified and have no write guard. The audit checks them. Each writes its log
+to the root of the SD card, such as `sdmc:/vulkan-clear.log`. The graphics driver writes its shader
+cache to `sdmc:/config/ouncevk`.
+
 ## Toolchain versions
 
 `Dockerfile` pins the devkitPro base image by digest, and libounce, OunceVK and libkaihen by release

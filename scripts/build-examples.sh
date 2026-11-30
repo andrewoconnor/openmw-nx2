@@ -14,3 +14,5 @@ for example in vulkan-clear gles-triangle; do
 done
 
 ls -l "$out"/*.nro
+
+"$root/scripts/audit-elf.sh" "$out"/*/*.elf
