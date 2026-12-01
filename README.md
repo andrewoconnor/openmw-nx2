@@ -83,5 +83,5 @@ the patches in `patches/ouncevk/`:
 `scripts/container.sh` runs `scripts/build-ouncevk.sh` first. It builds the package
 `build/ouncevk/pkg/ouncevk-<version>.nx2.<n>-1-any.pkg.tar.zst` once, with OunceVK's own toolchain
 image and packaging, and the image installs it. The driver reports itself as `Mesa 26.2.2
-(git-97d70nx2.1)` in the game's log. The patches are meant for
+(git-97d70nx2.2)` in the game's log. The patches are meant for
 [ouncebrew/ouncevk](https://github.com/ouncebrew/ouncevk).

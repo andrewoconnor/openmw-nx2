@@ -1,4 +1,4 @@
-From 68fd8ff57e7d39e1216c6130b4ac9c1d90acd1f2 Mon Sep 17 00:00:00 2001
+From e197fa67beb106ac913f7ae771e36d457dd911c7 Mon Sep 17 00:00:00 2001
 From: Andrew O'Connor <andrewoconnor@users.noreply.github.com>
 Date: Tue, 1 Dec 2026 09:37:26 -0500
 Subject: [PATCH 1/2] egl/nwindow: Start glthread when mesa_glthread is set
@@ -8,12 +8,16 @@ glthread could not be enabled on Horizon. Start it on context creation
 when the mesa_glthread environment variable is true, as the DRI frontend
 does, and wait for it before making a context current, changing the
 swap interval and destroying a surface.
+
+glthread's worker thread calls the frontend screen's
+set_background_context, which the driver did not set. Set it to a
+function that does nothing.
 ---
- src/egl/drivers/nwindow/egl_nwindow.c | 16 ++++++++++++++++
- 1 file changed, 16 insertions(+)
+ src/egl/drivers/nwindow/egl_nwindow.c | 23 +++++++++++++++++++++++
+ 1 file changed, 23 insertions(+)
 
 diff --git a/src/egl/drivers/nwindow/egl_nwindow.c b/src/egl/drivers/nwindow/egl_nwindow.c
-index 64bd6df..d967414 100644
+index 64bd6df..aff2842 100644
 --- a/src/egl/drivers/nwindow/egl_nwindow.c
 +++ b/src/egl/drivers/nwindow/egl_nwindow.c
 @@ -40,6 +40,7 @@
@@ -24,7 +28,28 @@ index 64bd6df..d967414 100644
  #include "util/u_inlines.h"
  #include "zink/zink_kopper.h"
  #include "zink/zink_public.h"
-@@ -609,6 +610,10 @@ nwindow_egl_destroy_surface(_EGLDisplay *disp, _EGLSurface *surf)
+@@ -114,6 +115,12 @@ nwindow_egl_get_param(struct pipe_frontend_screen *fscreen,
+    return 0;
+ }
+ 
++static void
++nwindow_egl_set_background_context(struct st_context *st,
++                                   struct util_queue_monitoring *queue_info)
++{
++}
++
+ static EGLint
+ nwindow_egl_client_apis(void)
+ {
+@@ -262,6 +269,7 @@ nwindow_egl_initialize(_EGLDisplay *disp)
+    display->ref_count = 1;
+    display->fscreen.screen = screen;
+    display->fscreen.get_param = nwindow_egl_get_param;
++   display->fscreen.set_background_context = nwindow_egl_set_background_context;
+ 
+    nwindow_egl_set_display_features(disp, screen, apis);
+    disp->DriverData = display;
+@@ -609,6 +617,10 @@ nwindow_egl_destroy_surface(_EGLDisplay *disp, _EGLSurface *surf)
     if (!_eglPutSurface(surf))
        return EGL_TRUE;
  
@@ -35,7 +60,7 @@ index 64bd6df..d967414 100644
     nwindow_egl_surface_release_attachments(surface);
     st_api_destroy_drawable(&surface->drawable);
     free(surface);
-@@ -697,6 +702,9 @@ nwindow_egl_create_context(_EGLDisplay *disp, _EGLConfig *conf,
+@@ -697,6 +709,9 @@ nwindow_egl_create_context(_EGLDisplay *disp, _EGLConfig *conf,
        goto fail;
     }
  
@@ -45,7 +70,7 @@ index 64bd6df..d967414 100644
     return &context->base;
  
  fail:
-@@ -742,7 +750,12 @@ nwindow_egl_make_current(_EGLDisplay *disp, _EGLSurface *dsurf,
+@@ -742,7 +757,12 @@ nwindow_egl_make_current(_EGLDisplay *disp, _EGLSurface *dsurf,
        return EGL_TRUE;
     }
  
@@ -58,7 +83,7 @@ index 64bd6df..d967414 100644
        ok = st_api_make_current(nwindow_egl_context(ctx)->st,
                                 nwindow_egl_drawable_or_null(dsurf),
                                 nwindow_egl_drawable_or_null(rsurf));
-@@ -823,6 +836,9 @@ nwindow_egl_swap_interval(_EGLDisplay *disp, _EGLSurface *surf, EGLint interval)
+@@ -823,6 +843,9 @@ nwindow_egl_swap_interval(_EGLDisplay *disp, _EGLSurface *surf, EGLint interval)
     struct nwindow_egl_surface *surface = nwindow_egl_surface(surf);
     struct pipe_resource *back = surface->attachments[ST_ATTACHMENT_BACK_LEFT];
  

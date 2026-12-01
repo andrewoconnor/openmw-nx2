@@ -6,7 +6,7 @@ engine="${CONTAINER_ENGINE:-$(command -v podman >/dev/null 2>&1 && echo podman |
 
 commit=97d70925dcd8ccab07f308e9dfd0ee5812e4a01c
 sha256=1f9580a816e3aec5bff4015a6d3abbc929a2f4b5c9d3e5f379c5c2ada9b3627c
-patch_level=nx2.1
+patch_level=nx2.2
 version=20261123.1.$patch_level
 
 work="$root/build/ouncevk"
