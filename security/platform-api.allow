@@ -454,9 +454,11 @@ svcCreateThread
 svcCreateTransferMemory
 svcExitProcess
 svcExitThread
+svcGetCurrentProcessorNumber
 svcGetInfo
 svcGetSystemTick
 svcGetThreadContext3
+svcGetThreadCoreMask
 svcGetThreadId
 svcGetThreadPriority
 svcMapMemory
