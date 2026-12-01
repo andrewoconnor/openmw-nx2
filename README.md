@@ -29,6 +29,21 @@ You need Podman or Docker. The build container needs at least 12 GB of memory to
 `scripts/build-openmw.sh` runs the host tests first and the audit last. CI runs every step on each push
 (`.github/workflows/build.yml`).
 
+## Benchmark
+
+`bench/data` is a Lua mod that makes runs repeatable. After a save is loaded, it levels the camera,
+waits 10 s, turns the player two full circles over 60 s, and quits. It writes `nx2bench: start` and
+`nx2bench: end` to the log.
+
+1. Copy the contents of `bench/data` to `sdmc:/switch/openmw/data/`.
+2. Add `content=nx2bench.omwscripts` to `sdmc:/switch/openmw/config/openmw.cfg`.
+3. Set `OPENMW_OSG_STATS_FILE` and `OPENMW_OSG_STATS_LIST` in `environment.txt` (see
+   `openmw/switch/README.md`).
+4. Load a save and leave the controls alone until the game quits.
+5. Copy `openmw.log` and `osg_stats.txt` to a folder, then run `scripts/analyze-run.py <folder>...`.
+
+Remove the `content=` line to play normally again.
+
 ## File system safety
 
 kaiHEN gives homebrew full access to the system, including the NAND. These checks limit what this
