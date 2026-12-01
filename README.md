@@ -63,9 +63,25 @@ cache to `sdmc:/config/ouncevk`.
 
 ## Toolchain versions
 
-`Dockerfile` pins the devkitPro base image by digest, and libounce, OunceVK and libkaihen by release
-and SHA-256. `packages.lock` lists every devkitPro package in the image. The image build fails if the
-installed packages differ from it. To update the lock after a change:
+`Dockerfile` pins the devkitPro base image by digest, and libounce and libkaihen by release and SHA-256.
+`packages.lock` lists every devkitPro package in the image. The image build fails if the installed
+packages differ from it. To update the lock after a change:
 
     sed '/packages.lock/,$d' Dockerfile | podman build -t openmw-nx2-nolock -f - .
     podman run --rm openmw-nx2-nolock dkp-pacman -Q > packages.lock
+
+## OunceVK
+
+OunceVK is built from source, at the commit and SHA-256 that `scripts/build-ouncevk.sh` names, with
+the patches in `patches/ouncevk/`:
+
+- `0001`: OunceVK's EGL driver starts Mesa's glthread when `mesa_glthread=true`. It moves Mesa's work off
+  the thread that draws.
+- `0002`: Mesa's worker threads get the priority of the thread that created them, in place of the
+  lowest one.
+
+`scripts/container.sh` runs `scripts/build-ouncevk.sh` first. It builds the package
+`build/ouncevk/pkg/ouncevk-<version>.nx2.<n>-1-any.pkg.tar.zst` once, with OunceVK's own toolchain
+image and packaging, and the image installs it. The driver reports itself as `Mesa 26.2.2
+(git-97d70nx2.1)` in the game's log. The patches are meant for
+[ouncebrew/ouncevk](https://github.com/ouncebrew/ouncevk).

@@ -1,0 +1,73 @@
+From 68fd8ff57e7d39e1216c6130b4ac9c1d90acd1f2 Mon Sep 17 00:00:00 2001
+From: Andrew O'Connor <andrewoconnor@users.noreply.github.com>
+Date: Tue, 1 Dec 2026 09:37:26 -0500
+Subject: [PATCH 1/2] egl/nwindow: Start glthread when mesa_glthread is set
+
+The nwindow EGL driver never called _mesa_glthread_init, so Mesa's
+glthread could not be enabled on Horizon. Start it on context creation
+when the mesa_glthread environment variable is true, as the DRI frontend
+does, and wait for it before making a context current, changing the
+swap interval and destroying a surface.
+---
+ src/egl/drivers/nwindow/egl_nwindow.c | 16 ++++++++++++++++
+ 1 file changed, 16 insertions(+)
+
+diff --git a/src/egl/drivers/nwindow/egl_nwindow.c b/src/egl/drivers/nwindow/egl_nwindow.c
+index 64bd6df..d967414 100644
+--- a/src/egl/drivers/nwindow/egl_nwindow.c
++++ b/src/egl/drivers/nwindow/egl_nwindow.c
+@@ -40,6 +40,7 @@
+ #include "state_tracker/st_context.h"
+ #include "util/macros.h"
+ #include "util/u_atomic.h"
++#include "util/u_debug.h"
+ #include "util/u_inlines.h"
+ #include "zink/zink_kopper.h"
+ #include "zink/zink_public.h"
+@@ -609,6 +610,10 @@ nwindow_egl_destroy_surface(_EGLDisplay *disp, _EGLSurface *surf)
+    if (!_eglPutSurface(surf))
+       return EGL_TRUE;
+ 
++   struct st_context *current = st_api_get_current();
++   if (current)
++      _mesa_glthread_finish(current->ctx);
++
+    nwindow_egl_surface_release_attachments(surface);
+    st_api_destroy_drawable(&surface->drawable);
+    free(surface);
+@@ -697,6 +702,9 @@ nwindow_egl_create_context(_EGLDisplay *disp, _EGLConfig *conf,
+       goto fail;
+    }
+ 
++   if (debug_get_bool_option("mesa_glthread", false))
++      _mesa_glthread_init(context->st->ctx);
++
+    return &context->base;
+ 
+ fail:
+@@ -742,7 +750,12 @@ nwindow_egl_make_current(_EGLDisplay *disp, _EGLSurface *dsurf,
+       return EGL_TRUE;
+    }
+ 
++   struct st_context *current = st_api_get_current();
++   if (current)
++      _mesa_glthread_finish(current->ctx);
++
+    if (ctx) {
++      _mesa_glthread_finish(nwindow_egl_context(ctx)->st->ctx);
+       ok = st_api_make_current(nwindow_egl_context(ctx)->st,
+                                nwindow_egl_drawable_or_null(dsurf),
+                                nwindow_egl_drawable_or_null(rsurf));
+@@ -823,6 +836,9 @@ nwindow_egl_swap_interval(_EGLDisplay *disp, _EGLSurface *surf, EGLint interval)
+    struct nwindow_egl_surface *surface = nwindow_egl_surface(surf);
+    struct pipe_resource *back = surface->attachments[ST_ATTACHMENT_BACK_LEFT];
+ 
++   if (surf->CurrentContext)
++      _mesa_glthread_finish(nwindow_egl_context(surf->CurrentContext)->st->ctx);
++
+    /* Used when the swapchain image is created later. */
+    surface->kopper_info.initial_swap_interval = interval;
+ 
+-- 
+2.56.1
+
