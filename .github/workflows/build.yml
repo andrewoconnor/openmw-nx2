@@ -3,6 +3,7 @@ name: Build
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -28,9 +29,19 @@ jobs:
       - name: OpenMW
         run: JOBS=3 scripts/container.sh scripts/build-openmw.sh
 
+      - name: Package
+        run: |
+          scripts/container.sh scripts/package.sh
+          scripts/container.sh zstd -q -T0 -12 build/openmw/openmw.elf -o build/release/openmw.elf.zst
+          echo "REVISION=$(git rev-parse --short=10 HEAD)" >> "$GITHUB_ENV"
+
       - uses: actions/upload-artifact@v4
         with:
-          name: sdcard
-          path: |
-            build/openmw/sdcard
-            build/examples/*.nro
+          name: openmw-nx2-${{ env.REVISION }}
+          path: build/release/openmw-nx2-${{ env.REVISION }}/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openmw-elf-${{ env.REVISION }}
+          path: build/release/openmw.elf.zst
+          compression-level: 0
