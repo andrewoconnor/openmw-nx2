@@ -379,6 +379,7 @@ nwindowGetVi2Layer
 nwindowIsValid
 nwindowReleaseVi2Layer
 nwindowSetDimensions
+nwindowSetFrameRates
 nxlinkConnectToHost
 nxlinkSetup
 padConfigureInput
