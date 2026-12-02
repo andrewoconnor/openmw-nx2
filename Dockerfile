@@ -12,7 +12,7 @@ RUN dkp-pacman -Sy --noconfirm devkitA64 && \
     /opt/devkitpro/devkitA64/bin/aarch64-none-elf-gcc -dumpfullversion | grep -qx "$DEVKITA64_GCC_VERSION"
 
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends ca-certificates curl git ninja-build perl python3 zip zstd && \
+    apt-get install -y --no-install-recommends ca-certificates ccache curl git ninja-build perl python3 zip zstd && \
     rm -rf /var/lib/apt/lists/*
 
 RUN set -eu; \

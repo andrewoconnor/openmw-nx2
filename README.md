@@ -24,19 +24,20 @@ It's an unofficial port. The OpenMW project doesn't make or support it.
 
 ## Install
 
-Download a build from the [Actions](https://github.com/andrewoconnor/openmw-nx2/actions) page:
-open a successful run, then download the `openmw-nx2-<commit>` artifact. Its `INSTALL.txt` has the
-steps:
+1. Download the zip from the [latest release](https://github.com/andrewoconnor/openmw-nx2/releases/latest)
+   and extract it.
+2. Copy its `switch` folder to the root of the SD card.
+3. Copy your Morrowind folder, the one with `Morrowind.ini` and `Data Files` in it, into
+   `switch/openmw` on the card.
+4. On the Switch 2, open the homebrew menu by holding R while starting a game, and start OpenMW.
 
-1. Copy the `switch` folder to the root of the SD card.
-2. Copy your Morrowind folder, the one with `Morrowind.ini` and `Data Files` in it, into
-   `switch/openmw`.
-3. Start OpenMW from the homebrew menu. To get there, hold R while starting a game.
-
-You need your own copy of Morrowind for PC, for example the Game of the Year Edition on
+You need your own copy of Morrowind for PC. The Game of the Year Edition, on
 [Steam](https://store.steampowered.com/app/22320/) or
-[GOG](https://www.gog.com/en/game/the_elder_scrolls_iii_morrowind_goty_edition). No game files come
-with the build.
+[GOG](https://www.gog.com/en/game/the_elder_scrolls_iii_morrowind_goty_edition), includes both
+expansions. No game files come with the build. `INSTALL.txt` in the zip has more detail.
+
+To update, copy the `switch` folder from a newer release over the old one. Your saves and settings
+are kept.
 
 ## Build
 
@@ -59,10 +60,12 @@ You need Podman or Docker. The build container needs at least 12 GB of memory to
 
        scripts/container.sh scripts/package.sh
 
-CI (`.github/workflows/build.yml`) runs every step on each push, on GitHub's arm64 runners. It
-uploads two artifacts:
+CI (`.github/workflows/build.yml`) runs every step for pull requests and for pushes to `master`, on
+GitHub's arm64 runners. It uploads two artifacts:
 - the package;
 - `openmw.elf.zst`, the ELF with debug information, which profiles and crash logs need.
+
+Builds on `master` save their Docker layers and ccache, and pull requests reuse them.
 
 ## Benchmark
 
