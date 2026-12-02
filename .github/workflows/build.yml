@@ -4,6 +4,8 @@ on:
   push:
     branches: [master]
   pull_request:
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -18,13 +20,27 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 240
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: true
 
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
+      - name: Version
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = release ]; then
+            if ! echo "$TAG" | grep -Eq '^[0-9]{8}(\.[0-9]+)?$'; then
+              echo "Release tags are dates, such as 20261202 or 20261202.2, not $TAG" >&2
+              exit 1
+            fi
+            echo "VERSION=$TAG" >> "$GITHUB_ENV"
+          else
+            echo "VERSION=$(git rev-parse --short=10 HEAD)" >> "$GITHUB_ENV"
+          fi
 
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           tags: openmw-nx2-devkit
@@ -32,7 +48,7 @@ jobs:
           cache-from: type=gha
           cache-to: ${{ github.ref == 'refs/heads/master' && 'type=gha,mode=max' || '' }}
 
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/ccache
           key: ccache-${{ hashFiles('Dockerfile', 'packages.lock') }}-${{ github.sha }}
@@ -52,7 +68,7 @@ jobs:
           JOBS=3 scripts/container.sh scripts/build-openmw.sh
           scripts/container.sh ccache --show-stats
 
-      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: github.ref == 'refs/heads/master'
         with:
           path: build/ccache
@@ -61,16 +77,42 @@ jobs:
       - name: Package
         run: |
           scripts/container.sh scripts/package.sh
-          scripts/container.sh zstd -q -T0 -12 build/openmw/openmw.elf -o build/release/openmw.elf.zst
-          echo "REVISION=$(git rev-parse --short=10 HEAD)" >> "$GITHUB_ENV"
+          scripts/container.sh zstd -q -T0 -12 build/openmw/openmw.elf -o "build/release/openmw-nx2-$VERSION.elf.zst"
 
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: openmw-nx2-${{ env.REVISION }}
-          path: build/release/openmw-nx2-${{ env.REVISION }}/
+          name: openmw-nx2-${{ env.VERSION }}
+          path: build/release/openmw-nx2-${{ env.VERSION }}/
 
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: openmw-elf-${{ env.REVISION }}
-          path: build/release/openmw.elf.zst
+          name: openmw-nx2-${{ env.VERSION }}-elf
+          path: build/release/openmw-nx2-${{ env.VERSION }}.elf.zst
           compression-level: 0
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'release'
+        with:
+          name: release
+          path: |
+            build/release/openmw-nx2-${{ env.VERSION }}.zip
+            build/release/openmw-nx2-${{ env.VERSION }}.elf.zst
+          compression-level: 0
+
+  release:
+    if: github.event_name == 'release'
+    needs: build
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" release/* --clobber --repo "$GITHUB_REPOSITORY"

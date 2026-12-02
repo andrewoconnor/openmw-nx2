@@ -14,6 +14,7 @@ tty=
 exec "$engine" run --rm $tty \
     -v "$root:/work" -w /work \
     -e JOBS="${JOBS:-}" \
+    -e VERSION="${VERSION:-}" \
     -e CCACHE_DIR=/work/build/ccache \
     -e CCACHE_MAXSIZE="${CCACHE_MAXSIZE:-4G}" \
     "$image" "$@"

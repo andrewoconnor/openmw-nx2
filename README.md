@@ -24,8 +24,9 @@ It's an unofficial port. The OpenMW project doesn't make or support it.
 
 ## Install
 
-1. Download the zip from the [latest release](https://github.com/andrewoconnor/openmw-nx2/releases/latest)
-   and extract it.
+1. Download `openmw-nx2-<version>.zip` from the
+   [latest release](https://github.com/andrewoconnor/openmw-nx2/releases/latest), and extract it. The
+   release's `.elf.zst` file isn't needed for playing.
 2. Copy its `switch` folder to the root of the SD card.
 3. Copy your Morrowind folder, the one with `Morrowind.ini` and `Data Files` in it, into
    `switch/openmw` on the card.
@@ -66,6 +67,17 @@ GitHub's arm64 runners. It uploads two artifacts:
 - `openmw.elf.zst`, the ELF with debug information, which profiles and crash logs need.
 
 Builds on `master` save their Docker layers and ccache, and pull requests reuse them.
+
+## Releasing
+
+1. Publish a GitHub release with a new tag named after the date, such as `20261202`. For a second
+   release on the same day, use `20261202.2`, then `20261202.3`.
+2. CI builds the tagged commit and attaches two files to the release:
+   - `openmw-nx2-<version>.zip`, for players;
+   - `openmw-nx2-<version>.elf.zst`, which is needed to read crash logs and profiles from that
+     release.
+
+CI rejects tags in any other format.
 
 ## Benchmark
 

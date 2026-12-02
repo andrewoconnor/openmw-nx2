@@ -7,8 +7,9 @@ git() { command git -c safe.directory='*' "$@"; }
 
 revision="$(git -C "$root" rev-parse --short=10 HEAD)"
 engine="$(git -C "$root/openmw" rev-parse HEAD)"
-stage="$root/build/release/openmw-nx2-$revision"
-zip="$root/build/release/openmw-nx2-$revision.zip"
+version="${VERSION:-$revision}"
+stage="$root/build/release/openmw-nx2-$version"
+zip="$root/build/release/openmw-nx2-$version.zip"
 
 rm -rf "$stage" "$zip"
 mkdir -p "$stage/licenses"
@@ -39,7 +40,7 @@ copy icu "$build/switch-deps/icu/LICENSE"
 copy osg-ffmpeg-videoplayer "$root/openmw/extern/osg-ffmpeg-videoplayer/License.txt"
 
 cat > "$stage/SOURCE.txt" <<SOURCE
-The source code of this build:
+The source code of OpenMW for Switch 2, version $version:
 
 - The build: https://github.com/andrewoconnor/openmw-nx2, commit $revision
 - OpenMW with the Switch port: https://github.com/andrewoconnor/openmw-nx, commit $engine
