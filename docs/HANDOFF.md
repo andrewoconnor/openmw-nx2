@@ -69,7 +69,7 @@ The user won't accept anything below native resolution.
   threads: Zink's threaded-context thread waits in `kopper_acquire`, and its present thread waits in
   `vk_common_WaitForFences` when the GPU is the limit.
 - **Saved ELFs:** the ELF matching each NRO that ran on the console is in `build/profiles/`, named
-  `openmw-<first 7 of the NRO's SHA-256>.elf`. CI uploads `openmw.elf.zst` with each build.
+  `openmw-<first 7 of the NRO's SHA-256>.elf`. CI uploads `openmw-nx2-<version>.elf.zst` with each build, and attaches it to each release.
 - **Revision line:** the log shows the revision that CMake recorded at configure time. Commit the
   fork before building.
 
