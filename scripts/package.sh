@@ -7,6 +7,7 @@ git() { command git -c safe.directory='*' "$@"; }
 
 revision="$(git -C "$root" rev-parse --short=10 HEAD)"
 engine="$(git -C "$root/openmw" rev-parse HEAD)"
+ouncevk="$(sed -n 's/^commit=//p' "$root/scripts/build-ouncevk.sh")"
 version="${VERSION:-$revision}"
 stage="$root/build/release/openmw-nx2-$version"
 zip="$root/build/release/openmw-nx2-$version.zip"
@@ -46,8 +47,10 @@ The source code of OpenMW for Switch 2, version $version:
 - OpenMW with the Switch port: https://github.com/andrewoconnor/openmw-nx, commit $engine
 - OpenSceneGraph, MyGUI, Bullet, Recast, yaml-cpp, SQLite, Boost and ICU: downloaded by the OpenMW
   build at the versions that its CMake files name
-- libounce, OunceVK and libkaihen: https://github.com/ouncebrew, the releases that the build's
-  Dockerfile names
+- libounce and libkaihen: https://github.com/ouncebrew, the releases that the build's Dockerfile
+  names
+- OunceVK: https://github.com/ouncebrew/ouncevk, commit $ouncevk, with the patches in
+  patches/ouncevk of the build
 - SDL 2, FFmpeg, OpenAL Soft, FreeType, HarfBuzz, dav1d, libpng, libjpeg-turbo, zlib, bzip2, lz4 and
   Lua: devkitPro's Switch packages, https://github.com/devkitPro/pacman-packages, at the versions
   below

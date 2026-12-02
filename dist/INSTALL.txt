@@ -40,11 +40,30 @@ To update to a newer build, copy the "switch" folder from the new zip over the o
 and settings are kept.
 
 
+Faster loading (optional)
+-------------------------
+
+OpenMW builds a navigation mesh for the characters after every load, which takes a while on the
+console. You can build it once on a PC instead:
+
+1. On the PC, install OpenMW 0.51.0 and set it up with the same Morrowind folder and the same
+   content files as on the console.
+2. Run "openmw-navmeshtool --process-interior-cells" from OpenMW's folder. It takes a while and
+   writes "navmesh.db" to OpenMW's data folder on the PC:
+     Windows: "Documents/My Games/OpenMW"
+     Linux:   "~/.local/share/openmw"
+     macOS:   "~/Library/Application Support/openmw"
+3. Copy "navmesh.db" to "switch/openmw" on the SD card.
+
+The game only reads this file. Areas it doesn't cover, for example from mods you add later, are built
+on the console as before. Build the file again after you change mods or update OpenMW.
+
+
 Playing
 -------
 
-- The game is drawn at 1920x1080, on the console's own screen and docked. On the console's own
-  screen it runs at up to 120 frames per second, with variable refresh.
+- The game is drawn at 1920x1080, in handheld mode and docked. In handheld mode it runs at up to
+  120 frames per second, with variable refresh.
 - Saves are in "switch/openmw/saves", settings in "switch/openmw/config/settings.cfg".
 
 

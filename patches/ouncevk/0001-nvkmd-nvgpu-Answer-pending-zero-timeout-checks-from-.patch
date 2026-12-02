@@ -1,0 +1,113 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Andrew O'Connor <andrewoconnor@users.noreply.github.com>
+Date: Wed, 2 Dec 2026 08:41:20 -0500
+Subject: [PATCH 1/4] nvkmd/nvgpu: Answer pending zero-timeout checks from the
+ GPU marker
+
+Every batch ends with a semaphore release that writes its marker to
+CPU-uncached memory. A check without wait read the GSV producer counter
+first, an IPC request, even when the marker showed the work was still
+running. Zink polls buffers this way before each update, so the draw
+thread spent about 1.8 ms a frame in these requests.
+
+Read the marker first in a check without wait, and return PROGRESS
+while it is unwritten. Completion still needs the counter, the marker
+after the barrier and fresh channel health.
+---
+ .../nvgpu/nvkmd_nvgpu_native_completion.c     | 21 +++++++++++--------
+ .../nvgpu/nvkmd_nvgpu_native_completion.h     | 10 +++++----
+ .../nvkmd/nvgpu/nvkmd_nvgpu_native_ctx.c      |  7 ++++---
+ 3 files changed, 22 insertions(+), 16 deletions(-)
+
+diff --git a/src/nouveau/vulkan/nvkmd/nvgpu/nvkmd_nvgpu_native_completion.c b/src/nouveau/vulkan/nvkmd/nvgpu/nvkmd_nvgpu_native_completion.c
+index 14445c6..fcbffb8 100644
+--- a/src/nouveau/vulkan/nvkmd/nvgpu/nvkmd_nvgpu_native_completion.c
++++ b/src/nouveau/vulkan/nvkmd/nvgpu/nvkmd_nvgpu_native_completion.c
+@@ -113,11 +113,12 @@ nvkmd_nvgpu_native_completion_begin_known_endpoint(
+    return NVKMD_NVGPU_COMPLETION_OK;
+ }
+ 
+-/* With wait, block on the GSV event hint first. Without wait, read the
+- * producer counter once and accept only an already reached target. A pending
+- * counter returns PROGRESS without marker or health requests. Either way the
+- * counter, GPU marker and fresh channel health together confirm completion.
+- * The event wake alone never does. */
++/* With wait, block on the GSV event hint first. Without wait, check the GPU
++ * marker in memory and return PROGRESS while it is unwritten, with no request.
++ * Then read the producer counter once and accept only an already reached
++ * target. A pending counter returns PROGRESS without health requests. Either
++ * way the counter, GPU marker and fresh channel health together confirm
++ * completion. The event wake alone never does. */
+ static enum nvkmd_nvgpu_native_completion_status
+ completion_join(struct nvkmd_nvgpu_native_completion *completion,
+                 const struct nvkmd_nvgpu_native_submit *submit,
+@@ -141,6 +142,8 @@ completion_join(struct nvkmd_nvgpu_native_completion *completion,
+ 
+    completion->attempted = true;
+    completion->target = submit->returned_target;
++   if (!wait && !io->verify(io->context))
++      return NVKMD_NVGPU_COMPLETION_PROGRESS;
+    if (wait) {
+       const enum nvkmd_nvgpu_native_event_result wait_result =
+          io->wait_target(io->context, completion->producer_id,
+@@ -190,10 +193,10 @@ nvkmd_nvgpu_native_completion_finish_endpoint(
+    const struct nvkmd_nvgpu_native_completion_io *io)
+ {
+    /* An event wake is only a hint: it can come before the counter reaches the
+-    * target. Check the counter first, so that finished work needs no wake,
+-    * then wait for a wake and check again until the target is reached or
+-    * the wait times out or fails. A pending counter is not device loss; the
+-    * accepted batch and its storage stay alive meanwhile. */
++    * target. Check the marker and counter first, so that finished work needs
++    * no wake, then wait for a wake and check again until the target is
++    * reached or the wait times out or fails. A pending counter is not device
++    * loss; the accepted batch and its storage stay alive meanwhile. */
+    enum nvkmd_nvgpu_native_completion_status status =
+       completion_join(completion, submit, endpoint, io, false);
+    while (status == NVKMD_NVGPU_COMPLETION_PROGRESS)
+diff --git a/src/nouveau/vulkan/nvkmd/nvgpu/nvkmd_nvgpu_native_completion.h b/src/nouveau/vulkan/nvkmd/nvgpu/nvkmd_nvgpu_native_completion.h
+index b426532..08da003 100644
+--- a/src/nouveau/vulkan/nvkmd/nvgpu/nvkmd_nvgpu_native_completion.h
++++ b/src/nouveau/vulkan/nvkmd/nvgpu/nvkmd_nvgpu_native_completion.h
+@@ -30,8 +30,9 @@ struct nvkmd_nvgpu_native_completion_io {
+     * completion. The join still checks counter, marker and channel health. */
+    enum nvkmd_nvgpu_native_event_result
+    (*wait_target)(void *context, uint32_t producer_id, uint32_t target);
+-   /* Check the caller's GPU-written marker after the barrier. False means
+-    * completion is not confirmed. */
++   /* Check the caller's GPU-written marker. After the barrier, false means
++    * completion is not confirmed. A check without wait also reads it before
++    * any request, and false there means the work is still pending. */
+    bool (*verify)(void *context);
+ };
+ 
+@@ -79,8 +80,9 @@ nvkmd_nvgpu_native_completion_finish_endpoint(
+    const struct nvkmd_nvgpu_gpu_endpoint *endpoint,
+    const struct nvkmd_nvgpu_native_completion_io *io);
+ 
+-/* Non-blocking variant. No event arm or wait. It reads the counter once. It
+- * returns PROGRESS if the target is not reached yet, with no marker or health
++/* Non-blocking variant. No event arm or wait. It returns PROGRESS while the
++ * marker is unwritten, with no request. Otherwise it reads the counter once
++ * and returns PROGRESS if the target is not reached yet, with no health
+  * request. Otherwise it runs the same marker and health checks as finish.
+  * Either variant may later join the same accepted target. */
+ enum nvkmd_nvgpu_native_completion_status
+diff --git a/src/nouveau/vulkan/nvkmd/nvgpu/nvkmd_nvgpu_native_ctx.c b/src/nouveau/vulkan/nvkmd/nvgpu/nvkmd_nvgpu_native_ctx.c
+index 8854071..6d2f777 100644
+--- a/src/nouveau/vulkan/nvkmd/nvgpu/nvkmd_nvgpu_native_ctx.c
++++ b/src/nouveau/vulkan/nvkmd/nvgpu/nvkmd_nvgpu_native_ctx.c
+@@ -425,9 +425,10 @@ native_submission_discard_unsent(struct nvkmd_nvgpu_native_device_owner *owner,
+ }
+ 
+ /* Join the oldest accepted submission on the channel's TLS thread. With block,
+- * wait on the GSV event hint. Without block, poll the producer counter once and
+- * return VK_NOT_READY while its target is pending. A successful join releases
+- * that submission's command storage and completes its point. */
++ * wait on the GSV event hint. Without block, check the GPU marker, then poll the
++ * producer counter once, and return VK_NOT_READY while its target is pending.
++ * A successful join releases that submission's command storage and completes
++ * its point. */
+ static VkResult
+ native_owner_join_first_mode(struct nvkmd_nvgpu_native_device_owner *owner,
+                              bool block)

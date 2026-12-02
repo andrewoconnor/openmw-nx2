@@ -10,17 +10,63 @@ It's an unofficial port. The OpenMW project doesn't make or support it.
 - **Engine:** OpenMW 0.51.0 with OpenSceneGraph and OpenGL 4.6, through Zink on OunceVK (Mesa NVK).
 - **Tested:** a new game through the tutorial, saving and loading, Seyda Neen and Vivec. Mods and
   long play sessions have not been tested.
-- **Display:** the game draws at 1920x1080. On the console's own screen it runs at up to 120 Hz with
-  variable refresh (VRR).
-- **Performance:** in a benchmark at a Vivec waterfront, on the console's own screen, the game ran at
-  64–91 frames per second. That was with view distance 7168, distant terrain, and water reflections of
-  buildings, without refraction.
+- **Display:** the game draws at 1920x1080. In handheld mode it runs at up to 120 Hz with variable
+  refresh (VRR).
+- **Performance:** in a benchmark at a Vivec waterfront, in handheld mode, the game runs at 76 frames
+  per second with the default settings below. See [Performance](#performance).
 - **Code:** the engine is [andrewoconnor/openmw-nx](https://github.com/andrewoconnor/openmw-nx),
   branch `switch2`, in `openmw/`. It's a fork of the Switch 1 port of OpenMW 0.51 by Seamus McGrath.
   `openmw/switch/README.md` describes the port.
 
 `docs/HANDOFF.md` records what has been measured and decided, and what comes next.
 `docs/RESEARCH.md` is the original plan.
+
+## Performance
+
+The benchmark (`bench/data`, `nx2bench`) loads a save at a Vivec waterfront, waits 10 seconds, and
+turns the player twice in 60 seconds. All figures are in handheld mode, where the CPU runs at
+1100 MHz and the GPU at 561 MHz, at 1920x1080 and 120 Hz with VRR.
+
+### Base settings
+
+The build sets these by default. Your own `settings.cfg` overrides them.
+
+- **Video:** 1920x1080, `antialiasing = 2`.
+- **Camera:** `viewing distance = 7168`.
+- **Terrain:** `distant terrain = true`.
+- **Water:** `shader = true`, `refraction = false`, `reflection detail = 2` (terrain and buildings),
+  `rtt size = 512`, `small feature culling pixel size = 40`.
+- **Shaders:** `lighting method = shaders`, `maximum light distance = 4096`,
+  `antialias alpha test = true`.
+- **Shadows:** `enable shadows = true`, from objects, actors and the player, not terrain;
+  `number of shadow maps = 2`, `maximum shadow map distance = 4096`,
+  `shadow map resolution = 2048`, `shadow update interval = 2`.
+- **Navigator:** `enable nav mesh disk cache = true`, `write to navmeshdb = false`,
+  `min update interval ms = 5000`.
+- **Input:** `camera y multiplier = 0.66`.
+
+With these and a `navmesh.db` made on a PC (see `dist/INSTALL.txt`), the benchmark runs at 76 fps.
+99% of frames take under 16.5 ms.
+
+### Improvements
+
+Each was measured on its own, against the run before it:
+
+| Change | Effect |
+| --- | --- |
+| 120 Hz with VRR | The frame rate goes above 60 and varies smoothly. |
+| Refraction off | 62 to 76 fps. Refraction cost 3.7 ms a frame on the GPU. |
+| `-O3` | The main and draw threads got 8–14% faster. |
+| OunceVK: GPU-marker checks (`patches/ouncevk/0001`) | The draw thread spends 1.7 ms a frame less on GPU-service requests. |
+| `navmesh.db` made on a PC, read-only | Loading is 1.8 s faster. 83% of the tiles come from the file. |
+| `min update interval ms = 5000` | Turning banners no longer keep a CPU core busy rebuilding navmesh tiles. |
+| Shadows on, before the fixes below | 76 to 63 fps. |
+| OunceVK: compressed colour render targets (`patches/ouncevk/0004`) | With shadows, 63 to 70 fps. The GPU stops being the limit. |
+| Shadow map reuse, every second frame | With shadows, 70 to 80 fps. |
+| MSAA 2x, alpha-to-coverage and 2048 shadow maps | 80 to 76 fps. MSAA 4x runs at 67 fps instead. |
+
+The main thread and the GPU now take about the same time per frame. `openmw/switch/README.md`
+describes the engine changes, and `docs/HANDOFF.md` the runs behind these figures.
 
 ## Install
 
@@ -43,6 +89,11 @@ are kept.
 ## Build
 
 You need Podman or Docker. The build container needs at least 12 GB of memory to link OpenMW.
+
+The build uses its own OunceVK, with the fixes in `patches/ouncevk`. The first time
+`scripts/container.sh` runs, it builds OunceVK with `scripts/build-ouncevk.sh` into
+`build/ouncevk/pkg`, and installs that package in the build image. It builds it again when the
+script or a patch changes.
 
 1. Get the submodules:
 
@@ -69,7 +120,8 @@ GitHub's arm64 runners. It uploads two artifacts:
 
 The version is the commit, or the tag for a release.
 
-Builds on `master` save their Docker layers and ccache, and pull requests reuse them.
+Builds on `master` save their Docker layers and ccache, and pull requests reuse them. The OunceVK
+package is cached by the contents of `scripts/build-ouncevk.sh` and `patches/ouncevk`.
 
 ## Releasing
 
@@ -136,7 +188,20 @@ to the root of the SD card, such as `sdmc:/vulkan-clear.log`.
 
 `Dockerfile` pins:
 - the devkitPro base image, by digest;
-- libounce, OunceVK and libkaihen, by release and SHA-256.
+- libounce and libkaihen, by release and SHA-256.
+
+`scripts/build-ouncevk.sh` pins OunceVK's source by commit and SHA-256. That commit is OunceVK's
+release 20261123.1. The patches in `patches/ouncevk` change it:
+- `0001`: a check whether GPU work has finished reads the GPU's marker in memory before it asks the
+  GPU service. It saved the draw thread about 1.7 ms a frame.
+- `0002` and `0003`: the driver counts compressed memory, for the profile log and for
+  `ouncevk_profile_read`. The game logs the count when it quits.
+- `0004`: NVK reports host image copies as slower for images that could be compressed. Zink then
+  stops asking for host copies on colour render targets, and those targets are compressed. With
+  shadows on, this took the benchmark from 63 to 70 fps, and the GPU stopped being the limit.
+
+To change a patch, apply the series to a clone of OunceVK at that commit, commit the change, and
+write the series again with `git format-patch --zero-commit --no-signature`.
 
 `packages.lock` lists every devkitPro package in the image, and the image build fails if the installed
 packages differ from it. To update the lock after a change:

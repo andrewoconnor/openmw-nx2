@@ -6,6 +6,7 @@ engine="${CONTAINER_ENGINE:-$(command -v podman >/dev/null 2>&1 && echo podman |
 image="${IMAGE:-openmw-nx2-devkit}"
 
 if [ -z "${SKIP_IMAGE_BUILD:-}" ]; then
+    "$root/scripts/build-ouncevk.sh" >/dev/null
     "$engine" build -q -t "$image" "$root" >/dev/null
 fi
 
