@@ -63,8 +63,11 @@ You need Podman or Docker. The build container needs at least 12 GB of memory to
 
 CI (`.github/workflows/build.yml`) runs every step for pull requests and for pushes to `master`, on
 GitHub's arm64 runners. It uploads two artifacts:
-- the package;
-- `openmw.elf.zst`, the ELF with debug information, which profiles and crash logs need.
+- `openmw-nx2-<version>`, the package;
+- `openmw-nx2-<version>-elf`, with `openmw-nx2-<version>.elf.zst`: the ELF with debug information,
+  which profiles and crash logs need.
+
+The version is the commit, or the tag for a release.
 
 Builds on `master` save their Docker layers and ccache, and pull requests reuse them.
 
