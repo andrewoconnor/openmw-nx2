@@ -1,0 +1,40 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Andrew O'Connor <andrewoconnor@users.noreply.github.com>
+Date: Wed, 2 Dec 2026 12:36:47 -0500
+Subject: [PATCH 2/4] nvkmd/nvgpu: Log compressed memory in the profile log
+
+Add the compressed memory objects created so far, and the requests for
+compressed memory that got the ordinary kind, to each profile log line.
+---
+ .../vulkan/nvkmd/nvgpu/nvkmd_nvgpu_native_profile_log.c       | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/src/nouveau/vulkan/nvkmd/nvgpu/nvkmd_nvgpu_native_profile_log.c b/src/nouveau/vulkan/nvkmd/nvgpu/nvkmd_nvgpu_native_profile_log.c
+index feb61b6..25bfee2 100644
+--- a/src/nouveau/vulkan/nvkmd/nvgpu/nvkmd_nvgpu_native_profile_log.c
++++ b/src/nouveau/vulkan/nvkmd/nvgpu/nvkmd_nvgpu_native_profile_log.c
+@@ -16,6 +16,8 @@
+  *            register, unregister) and their time
+  *   chunks   chunks registered (of them, by the reserve, ahead of an
+  *            allocation) and released
++ *   compressed   compressed memory objects created since the start, and
++ *            requests for compressed memory that got the ordinary kind
+  *   backing  the CPU steps of registering driver-owned memory: heap
+  *            allocation, clearing, the SVC 0x80 mark and the change to
+  *            CPU-uncached: total time in the interval and, in brackets,
+@@ -137,6 +139,7 @@ profile_log_write_line(const struct profile_sample *now)
+            " | service %4.1f/f (map %llu unmap %llu kind %llu reg %llu"
+            " unreg %llu) %5.2f ms/f max %5.2f"
+            " | chunks +%u (%u ahead) -%u"
++           " | compressed %u fallback %u"
+            " | backing ms heap %.2f (%.2f) clear %.2f (%.2f)"
+            " mark %.2f (%.2f) uncache %.2f (%.2f)\n",
+            seconds, frames, frames ? interval_ms / frames : 0.0,
+@@ -167,6 +170,7 @@ profile_log_write_line(const struct profile_sample *now)
+            b->chunks_registered - a->chunks_registered,
+            b->chunks_prepared - a->chunks_prepared,
+            b->chunks_released - a->chunks_released,
++           b->compressed_mems, b->compression_fallbacks,
+            ms(TIMER(BACKING_HEAP).total_us), ms(TIMER(BACKING_HEAP).max_us),
+            ms(TIMER(BACKING_CLEAR).total_us), ms(TIMER(BACKING_CLEAR).max_us),
+            ms(TIMER(BACKING_MARK).total_us), ms(TIMER(BACKING_MARK).max_us),

@@ -1,0 +1,8 @@
+[submodule "extern/ounce-devkit"]
+	path = extern/ounce-devkit
+	url = https://github.com/ouncebrew/ounce-devkit
+[submodule "openmw"]
+	path = openmw
+	url = https://github.com/andrewoconnor/openmw-nx
+	branch = switch2
+	shallow = true

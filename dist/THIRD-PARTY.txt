@@ -1,0 +1,32 @@
+Software in openmw.nro, and its licenses. The license texts are in this folder.
+
+OpenMW                     GPL-3.0-or-later               LICENSE.txt (next to this folder)
+OpenSceneGraph (OpenMW's)  OpenSceneGraph Public License  openscenegraph/LICENSE.txt
+MyGUI                      MIT                            mygui/COPYING.MIT
+Bullet                     zlib                           bullet/LICENSE.txt
+Recast and Detour          zlib                           recastnavigation/License.txt
+yaml-cpp                   MIT                            yaml-cpp/LICENSE
+Boost                      Boost Software License 1.0     boost/LICENSE_1_0.txt
+ICU                        Unicode License v3             icu/LICENSE
+SQLite                     public domain
+osg-ffmpeg-videoplayer     zlib                           osg-ffmpeg-videoplayer/License.txt
+sol2/sol3                  MIT                            sol3/NOTICE.txt
+oics                       MIT                            oics/NOTICE.txt
+TinyXML (in oics)          zlib                           tinyxml/NOTICE.txt
+Base64 (tomykaira)         MIT                            base64/NOTICE.txt
+MurmurHash3 (smhasher)     public domain
+SDL 2                      zlib                           SDL2-zlib.txt
+FFmpeg                     LGPL-2.1-or-later              FFmpeg-LICENSE.md, FFmpeg-COPYING.*
+OpenAL Soft                LGPL-2.0-or-later              openal-soft-COPYING.txt
+FreeType                   FreeType License               freetype/
+HarfBuzz                   MIT ("Old MIT")                harfbuzz-COPYING.txt
+dav1d                      BSD-2-Clause                   dav1d-BSD-2-Clause.txt
+libpng                     libpng License                 libpng/LICENSE
+libjpeg-turbo              IJG, BSD-3-Clause, zlib        libjpeg-turbo/LICENSE.md
+zlib                       zlib                           zlib/LICENSE
+bzip2                      bzip2 License                  bzip2/LICENSE
+lz4                        BSD-2-Clause                   lz4-BSD-2-Clause.txt
+Lua 5.1                    MIT                            lua-5.1.5-COPYRIGHT.txt
+OunceVK (Mesa NVK, Zink)   MIT and others                 ouncevk/
+libounce (libnx)           ISC                            libounce/
+mimalloc                   MIT                            libounce/mimalloc-MIT.txt

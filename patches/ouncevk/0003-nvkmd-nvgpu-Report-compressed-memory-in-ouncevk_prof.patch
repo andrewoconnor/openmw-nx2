@@ -1,0 +1,49 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Andrew O'Connor <andrewoconnor@users.noreply.github.com>
+Date: Wed, 2 Dec 2026 12:47:49 -0500
+Subject: [PATCH 3/4] nvkmd/nvgpu: Report compressed memory in ouncevk_profile
+
+A program can then read how many compressed memory objects the driver
+made, and how many requests for compressed memory got the ordinary
+kind, without the profile log. OUNCEVK_PROFILE_COMPRESSION tells it that
+the fields exist.
+---
+ include/ouncevk/profile.h                              | 4 ++++
+ src/nouveau/vulkan/nvkmd/nvgpu/nvkmd_nvgpu_discovery.c | 2 ++
+ 2 files changed, 6 insertions(+)
+
+diff --git a/include/ouncevk/profile.h b/include/ouncevk/profile.h
+index 12c0743..5f36aa2 100644
+--- a/include/ouncevk/profile.h
++++ b/include/ouncevk/profile.h
+@@ -55,6 +55,8 @@ enum ouncevk_profile_timer {
+ 
+ #define OUNCEVK_PROFILE_BUCKETS 20
+ 
++#define OUNCEVK_PROFILE_COMPRESSION 1
++
+ /* Bucket 0 counts durations under 2 microseconds. Bucket i counts
+  * durations from 2^i to 2^(i+1) microseconds. The last bucket also counts
+  * all longer durations. */
+@@ -75,6 +77,8 @@ struct ouncevk_profile {
+    /* Most submissions in flight at one time (since the process started). */
+    uint32_t peak_inflight_submissions;
+    struct ouncevk_profile_timer_stats timers[OUNCEVK_PROFILE_TIMER_COUNT];
++   uint32_t compressed_mems;
++   uint32_t compression_fallbacks;
+ };
+ 
+ /* Copies the profile to *out. With reset, the totals and histograms start
+diff --git a/src/nouveau/vulkan/nvkmd/nvgpu/nvkmd_nvgpu_discovery.c b/src/nouveau/vulkan/nvkmd/nvgpu/nvkmd_nvgpu_discovery.c
+index 33362ba..0dcd5bb 100644
+--- a/src/nouveau/vulkan/nvkmd/nvgpu/nvkmd_nvgpu_discovery.c
++++ b/src/nouveau/vulkan/nvkmd/nvgpu/nvkmd_nvgpu_discovery.c
+@@ -572,6 +572,8 @@ ouncevk_profile_read(struct ouncevk_profile *out, bool reset)
+       .signals = d->stats.signals - d->profile_base_signals,
+       .syncs = d->stats.syncs - d->profile_base_syncs,
+       .peak_inflight_submissions = d->peak_inflight_submissions,
++      .compressed_mems = d->stats.compressed_mems,
++      .compression_fallbacks = d->stats.compression_fallbacks,
+    };
+    memcpy(out->timers, d->profile_timers, sizeof(out->timers));
+    if (reset) {
