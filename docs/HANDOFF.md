@@ -43,8 +43,9 @@ covers building and installing. `openmw/switch/README.md` covers the port itself
    (run J). It did not raise fps while the GPU was the limit.
 7. **`navmesh.db` made on a PC, read-only:** loads 1.8 s faster (run K2). 585 of 709 tiles came from
    the file.
-8. **`min update interval ms = 5000`:** Vivec's turning banners kept the navmesh thread at 100% of a
-   core. It dropped to 6% (run L).
+8. **Navmesh move scheduling:** Vivec's turning banners kept the navmesh thread at 100% of a core.
+   `min update interval ms = 5000` first took it to 6% (run L). The fork's move scheduling replaced
+   that override, at 25% with OpenMW's 250 ms (run Q1).
 9. **`camera y multiplier = 0.66`:** this made the stick camera feel right. It's not a performance
    change.
 
@@ -106,7 +107,8 @@ maps), particles (2.3 ms) and the crosshair focus raycast (1 ms). MSAA 4x makes 
   is in `switch/openmw`.
 - **Water save:** "Day 1 - 16 Last Seed 2 p.m." at a Vivec waterfront.
 - **`settings.cfg`:** the settings in **Performance**, plus reflection detail 2, water small feature
-  culling pixel size 40, maximum light distance 4096 and camera y multiplier 0.66.
+  culling pixel size 40, maximum light distance 4096, camera y multiplier 0.66,
+  `min update interval ms = 250` and `moving object max commit interval ms = 1000`.
 - **`environment.txt`:** stats file and list (`event;frame_rate;update;engine;rendering;resource`),
   profile, `OPENMW_SWITCH_FRAME_RATES=0,60,1` and `OPENMW_SWITCH_PROFILE_THREADS=all`.
 - **Testing:** the user is patient with hardware tests, but prefers few runs. Give exact file lists
@@ -117,9 +119,9 @@ maps), particles (2.3 ms) and the crosshair focus raycast (1 ms). MSAA 4x makes 
 `docs/OPTIMIZATION-HANDOFF.md` has the detailed state and next steps of the optimization work.
 
 1. **Review:** the draft PR to `master` (#2) is open.
-2. **Benchmark the new defaults:** run `nx2bench` with the terrain reuse distance, the sound preload
-   and staggered shadow cascades on, which are now the defaults, and update the README's Performance
-   table.
+2. **Benchmark the new defaults:** run `nx2bench` with `view reuse distance = 512`,
+   `preload sound effects = true` and `stagger shadow map updates = true`, which this build sets by
+   default, and update the README's Performance table.
 3. **Main thread:** run the focus raycast every second frame (about 0.5 ms), and turn on small feature
    culling for the shadow cameras (`mwshadowtechnique.cpp:588`). The local map's door markers load
    destination cells on the main thread (55–70 ms spikes), and the first switch to third person

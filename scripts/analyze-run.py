@@ -26,15 +26,6 @@ def log_time(line):
     return datetime.timedelta(hours=hours, minutes=minutes, seconds=seconds, milliseconds=milliseconds).total_seconds()
 
 
-SOUND_COUNTERS = [
-    ("loaded on demand", "Sound Buffer Misses", 1),
-    ("on-demand load ms", "Sound Buffer Miss Time", 1000),
-    ("failed loads", "Sound Buffer Failed Loads", 1),
-    ("evictions", "Sound Buffer Evictions", 1),
-    ("preloaded evicted", "Sound Buffer Evicted Preloaded", 1),
-]
-
-
 def read_log(path):
     marks = {}
     preload = []
@@ -46,7 +37,7 @@ def read_log(path):
                 marks[name] = log_time(line)
         if "cell" not in marks and "Loading cell" in line:
             marks["cell"] = log_time(line)
-        if "Sound preload" in line or "Sound buffers:" in line:
+        if "Sound preload" in line:
             preload.append(line.split("] ", 1)[-1])
     return marks, preload
 
@@ -136,13 +127,6 @@ def main():
                 )
         if parity:
             print("   " + "; ".join(parity))
-        counters = []
-        for name, key, scale in SOUND_COUNTERS:
-            values = [frame[f"Viewer:{key}"] for frame in selected if f"Viewer:{key}" in frame]
-            if values:
-                counters.append(f"{name} {(values[-1] - values[0]) * scale:.0f}")
-        if counters:
-            print("   sound buffers while measuring: " + ", ".join(counters))
 
 
 if __name__ == "__main__":

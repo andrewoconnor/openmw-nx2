@@ -8,17 +8,21 @@ antialiasing to 76 fps with both.
 
 - **This repo:** branch `toolchain`. It builds OunceVK from source with the patches in
   `patches/ouncevk`, and its `README.md` lists the base settings and each optimization.
-- **Fork:** `andrewoconnor/openmw-nx`, branch `switch2`, at `215f3946be`. This repo's submodule
+- **Fork:** `andrewoconnor/openmw-nx`, branch `switch2`, at `22e7beaf5f`. This repo's submodule
   pointer is updated to it. `011376690e` and `215f3946be` fix review findings: a crash on a collision
   shape without an instance, and stationary commits lost to the AABB filter (see "Navmesh rebuilds
-  from moving objects"). That commit makes the terrain reuse distance of 512, the sound preload
-  and the staggered cascades defaults, through `setenv(..., 0)` in `Platform::Switch::init`, so
-  `environment.txt` can still turn each off.
+  from moving objects"). `a71893647f` drops the `min update interval ms = 5000` override, so OpenMW's
+  250 ms applies. `9e509b9ac7` trims the sound preload to its load loop and one log line.
+  `22e7beaf5f` turns the three environment variables into settings: `[Terrain] view reuse distance`,
+  `[Sound] preload sound effects` and `[Shadows] stagger shadow map updates`. Their defaults keep
+  OpenMW's behaviour, and `defaults.bin` sets 512, true and true.
 - **Pushed:** neither repo since `dfa207e48e` (fork) and `f089247` (this repo). CI needs the fork
   pushed before this repo, because it checks out the submodule commit.
-- **On the console:** NRO `d931ac0` (fork `e704f32e7e`), run as PR1 with all three switches set in
-  `environment.txt`. The current build, NRO `361a818` (fork `1d975177ba`), only adds the defaults,
-  and has not been run; the benchmark has not been run with all three on. Since SC1, the fork also
+- **On the console:** NRO `6f1319a` (fork `215f3946be`), run as SF1 (`build/runs/2026-12-04-walk-SF1`),
+  a walk with two cell changes: 69.5 fps over 86.6 s, p99 17.37 ms, the navmesh worker 36% busy,
+  no stationary commits. The current build, NRO `30403ef` (fork `22e7beaf5f`), needs its new
+  `defaults.bin` copied with it, and has not been run; the benchmark has not been run with all three
+  on. Since SC1, the fork also
   removed the terrain view takeover and the third-person camera preload, neither of which ran by
   default, and limited FFmpeg's WAV stream probe (see Run P1). The ELFs are in `build/profiles/`.
   Only the NRO changed since P1's `defaults.bin`.
@@ -60,8 +64,8 @@ under 3 fps need repeated runs.
 
 ## Final settings
 
-These are the user's settings, and the fork's Switch defaults apart from
-`min update interval ms`:
+These are the user's settings. They match the fork's Switch defaults apart from the
+`moving object max commit interval ms`, which defaults to 2000:
 
     [Video]       antialiasing = 2
     [Water]       shader = true, refraction = false, reflection detail = 2, rtt size = 512,
@@ -72,7 +76,8 @@ These are the user's settings, and the fork's Switch defaults apart from
     [Shadows]     enable shadows = true; actor, player and object shadows on; terrain shadows off;
                   number of shadow maps = 2, maximum shadow map distance = 4096,
                   shadow map resolution = 2048, shadow update interval = 2
-    [Navigator]   enable nav mesh disk cache = true, write to navmeshdb = false
+    [Navigator]   enable nav mesh disk cache = true, write to navmeshdb = false,
+                  min update interval ms = 250, moving object max commit interval ms = 1000
     [Input]       camera y multiplier = 0.66
 
 ## Findings and changes
@@ -420,8 +425,8 @@ the search fails two of them.
 
 ### Reuse distance (`c2793ec6a8`)
 
-`OPENMW_TERRAIN_REUSE_DISTANCE` replaces the 150-unit `ViewDataMap::mReuseDistance` (1 to 4096),
-and the log reports the value. The upstream comment says a large value is safe, because each
+`[Terrain] view reuse distance` (an environment variable until `22e7beaf5f`) replaces the 150-unit
+`ViewDataMap::mReuseDistance` (1 to 4096). The upstream comment says a large value is safe, because each
 camera still culls each node itself. The value is also how far a camera can move before its view
 is rebuilt, and how far a published view can be taken over from. `addChunkManager` adds it to the
 view distance of chunk managers that have one (groundcover only).
@@ -573,33 +578,28 @@ walking, with a cell change at 64.3 s. The profile runs 0.27 s ahead of the stat
 
 ### Sound preload (`d64a9f8ab2`)
 
-With `OPENMW_SOUND_PRELOAD=1`, `SoundManager::preloadSounds` runs in `Engine::prepareEngine` after
-the content files load, while the loading screen is up. It is synchronous and adds no threads.
-- **Same path as gameplay:** `SoundBufferPool::preload` fills `mBufferNameMap` the way
-  `load(soundId)` does (`insertStoreSounds`), then walks the `ESM::Sound` records and decodes each
-  one with `OpenALOutput::loadSound`, as `loadSfx` does. `loadSound` decodes the whole file
-  (`readAll`) and uploads it with `alBufferData`, so a preloaded record is ready for
-  `playSound(soundId)`. Mod overrides and each record's volume and distances come from
-  `insertSound`, as in gameplay.
-- **Budget:** the preload stops before the cache would pass `buffer cache min`, so nothing is
-  evicted, and the gap up to `buffer cache max` is left for sounds loaded during play. A sound that
-  would pass the budget is unloaded again, and the remaining records are counted as left out.
-- **Failures:** `loadSound` already logs a failed decode and substitutes silence; it now counts
-  these (`SoundOutput::getFailedLoads`). A thrown exception is caught for each sound and for the
-  whole preload, so a bad file cannot stop startup. Nothing happens when audio is disabled.
-- **Log:** sounds loaded out of records, MiB (from `AL_SIZE`), seconds, sounds already loaded,
-  records that decoded a file another record had decoded (and their MiB), failures, records left
-  out, the cache size, the heap in use before and after (`heapGetTotalSize() -
-  heapGetFreeSize()`, from libounce, already allowed by the audit), and the five slowest files.
-- **During play:** new per-frame stats in the `resource` list: "Sound Buffer Cache", "... Misses"
-  (sounds loaded on demand), "... Miss Time", "... Failed Loads", "... Evictions" and "... Evicted
-  Preloaded". At shutdown the log has a "Sound buffers:" summary.
+With `[Sound] preload sound effects = true` (`OPENMW_SOUND_PRELOAD=1` until `22e7beaf5f`),
+`SoundManager::preloadSounds` runs in `Engine::prepareEngine` after the content files load, while the
+loading screen is up. It is synchronous and adds no threads.
+- **Same path as gameplay:** `SoundBufferPool::preload` calls `load(soundId)` for each `ESM::Sound`
+  record. `loadSound` decodes the whole file (`readAll`) and uploads it with `alBufferData`, so a
+  preloaded record is ready for `playSound(soundId)`. Mod overrides and each record's volume and
+  distances come from `insertSound`, as in gameplay.
+- **Budget:** the preload stops once the cache reaches `buffer cache min`. The last sound can take it
+  slightly past that; the gap up to `buffer cache max` is left for sounds loaded during play.
+- **Failures:** `loadSound` catches decode errors, logs them and substitutes silence. Nothing happens
+  when audio is disabled.
+- **Log:** one line, the cache size in MiB and the seconds taken.
 - **Switch defaults:** `buffer cache min = 144` and `buffer cache max = 160`, up from 56 and 64, for
   runs with and without the preload.
 
-`scripts/analyze-run.py` now also reads runs without `nx2bench` marks (from 5 s after loading to the
-end), prints startup time from the first log line to the first cell load, the preload log lines, and
-the sound counters over the measured frames.
+Until `9e509b9ac7`, the preload also logged sounds loaded, duplicates, failures, the heap in use and
+the five slowest files, and reported per-frame "Sound Buffer" stats and a "Sound buffers:" summary
+at shutdown. The runs below used those; they were removed once the preload was measured.
+
+`scripts/analyze-run.py` also reads runs without `nx2bench` marks (from 5 s after loading to the
+end), and prints startup time from the first log line to the first cell load and the preload log
+lines.
 
 ### Run P1: walking with the sound preload
 
@@ -656,7 +656,8 @@ Frame times in P1, 30.5–74 s:
 
 ### Staggered shadow cascades (`4c2ccc8253`)
 
-With `OPENMW_SHADOW_STAGGER=1`, `shadow update interval` above 1, more than one shadow map and
+With `[Shadows] stagger shadow map updates = true` (`OPENMW_SHADOW_STAGGER=1` until `22e7beaf5f`),
+`shadow update interval` above 1, more than one shadow map and
 one shadow-casting light, each cascade renders on its own frame of the interval: cascade `i`
 when `frameNumber % interval == i % interval`. With interval 2 and two maps, the near map renders
 on even frames and the far map on odd frames, so each frame culls and draws one map and each map
@@ -745,30 +746,20 @@ of memory.
 
 ## Next steps
 
-1. **Navmesh defaults:** run Q2 (2000 ms) and Q3 (5000 ms) if the CPU time matters, then set
-   `moving object max commit interval ms`, and remove the `min update interval ms=5000` override so
-   the default is 250 again. Update `README.md`, `openmw/switch/README.md` and `docs/HANDOFF.md`,
-   which still describe the 5000 ms override. Q2 is the first run with `8da92a262c`: check that
-   the log has no "OSG stats buffer is full" line and that the 35–47 ms frames are gone. Add
-   `OPENMW_TERRAIN_TRACE=/switch/openmw/terrain-trace.csv` to Q2. R1 has shown that
-   `OPENMW_TERRAIN_REUSE_DISTANCE=512` removes the terrain hitch; walk and run across open terrain
-   with it and look at the far edge before making it the Switch default. With NRO `660fa45`, repeat
-   the benchmark and the W1 walk, and check that the MyGUI and blendmap waits are gone from the draw
-   thread.
-2. **Commit and push:** update the submodule pointer to `1d975177ba`, commit `scripts/analyze-run.py`
-   and `scripts/analyze-terrain-trace.py`, push `switch2` then `toolchain`, check CI, open a draft
-   PR. The fork's new `testpositioncellgrid` case has not been run, because it needs a desktop build.
-3. **Tests:** the navmesh changes have no unit tests. Scenarios to cover: continuously animated
-   geometry, doors, slow movement, moving platforms, rebuilds triggered by an unrelated object in the
-   same tile (the committed pose must be used), and object removal. `components_tests` needs a desktop
+1. **Navmesh defaults:** the user runs `moving object max commit interval ms = 1000`; the default
+   is 2000. Run the benchmark at 2000 if the CPU time matters, then pick one as the Switch default.
+   Add `OPENMW_TERRAIN_TRACE=/switch/openmw/terrain-trace.csv` to that run. Walk and run across open
+   terrain with `view reuse distance = 512` and look at the far edge.
+2. **Push:** push `switch2` then `toolchain`, and check CI on PR #2. The fork's
+   `testpositioncellgrid` case has not been run, because it needs a desktop build.
+3. **Tests:** the navmesh changes have two unit tests, for stationary commits, run only in a host
+   build (`.git/scratch/hosttest/navtest.sh`). Scenarios still to cover: continuously animated
+   geometry, slow movement, moving platforms, rebuilds triggered by an unrelated object in the same
+   tile (the committed pose must be used), and object removal. `components_tests` needs a desktop
    build of OpenMW's components.
-4. **Hitches:** `690395d9` and `6c985d47` are in. With NRO `7a919d3` and `defaults.bin`, run the
-   benchmark and the same canal walk once with `OPENMW_SOUND_PRELOAD=1` and once without, and
-   compare startup time, preload time, heap in use, on-demand sound loads and frame times. If the
-   file-system half still matters, try the rest of the series with `warm sounds` on, and compare
-   against the cost of its background reads. For the terrain hitch, read the trace from Q2 first:
-   "wrong position" misses point to the preload position or view takeover, "late" misses to lead
-   time.
+4. **Hitches:** if loading sounds from the SD card still matters, try the rest of the upstream sound
+   series with `warm sounds` on, and compare against the cost of its background reads. For the
+   terrain hitch, read a trace first: "late" misses point to lead time.
 5. **Main thread:** run the focus raycast every second frame (about 0.5 ms); small feature culling for
    shadow cameras (`mwshadowtechnique.cpp:588`); particles; profile-guided optimization (the Switch 1
    port's PGO flow is in git history, removed in `153c0c6`).
