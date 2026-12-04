@@ -20,9 +20,6 @@ It's an unofficial port. The OpenMW project doesn't make or support it.
   [Seamus McGrath's Switch 1 port of OpenMW 0.51](https://github.com/seamusduncmcgrath/openmw-nx).
   `openmw/switch/README.md` describes the port.
 
-`docs/HANDOFF.md` records what has been measured and decided, and what comes next.
-`docs/OPTIMIZATION-HANDOFF.md` has the runs behind the figures below.
-
 ## Performance
 
 The benchmark (`bench/data`, `nx2bench`) loads a save at a Vivec waterfront, waits 10 seconds, and
@@ -76,9 +73,9 @@ them on:
 
 ### Optimizations
 
-Each change was measured against the run before it, unless its row says otherwise. Run names refer to
-`docs/OPTIMIZATION-HANDOFF.md` and `docs/HANDOFF.md`. "Walking" figures come from hand-walked runs
-along the Vivec canals, measured from 5 s after loading.
+Each change was measured against the run before it, unless its row says otherwise. The names in
+brackets, such as (T1, R1), are the runs compared. "Walking" figures come from hand-walked runs along
+the Vivec canals, measured from 5 s after loading.
 
 | Change | Why | Uplift | Source |
 | --- | --- | --- | --- |
@@ -102,7 +99,7 @@ along the Vivec canals, measured from 5 s after loading.
 | Staggered shadow cascades (`4c2ccc8253`; setting in `22e7beaf5f`) | Both shadow maps rendered on the same frame, so every second frame was 2–3 ms slower. | Walking: frames over 18 ms 2.8% to 0.6%, p99 18.7 to 17.7 ms (P1, SC1). | [Unreal Engine directional lights](https://dev.epicgames.com/documentation/unreal-engine/directional-lights-in-unreal-engine) |
 
 The main thread now sets the frame rate, with culling, particles, CPU skinning and the crosshair
-raycast as its largest costs. `docs/OPTIMIZATION-HANDOFF.md` has the profiles.
+raycast as its largest costs.
 
 ## Install
 
