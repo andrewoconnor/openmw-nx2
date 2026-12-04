@@ -45,9 +45,10 @@ roughly.
 
 ### Base settings
 
-The build sets these by default. Your own `settings.cfg` overrides them.
+The build sets these by default. Your own `settings.cfg` overrides them, except the resolution: the
+port always draws at 1920x1080.
 
-- **Video:** 1920x1080, `antialiasing = 2` (2x MSAA).
+- **Video:** `antialiasing = 2` (2x MSAA), `vsync mode = 1`.
 - **Camera:** `viewing distance = 7168`, OpenMW's desktop default.
 - **Terrain:** `distant terrain = true`.
 - **Water:** `shader = true`, `refraction = false`, `reflection detail = 2` (terrain and buildings),
@@ -61,6 +62,8 @@ The build sets these by default. Your own `settings.cfg` overrides them.
   `min update interval ms = 5000`.
 - **Sound:** `buffer cache min = 144`, `buffer cache max = 160`.
 - **Input:** `camera y multiplier = 0.66`.
+- **Other:** `[Post Processing] transparent postpass = false`, `[GUI] controller menus = true`,
+  `[Lua] gc steps per frame = 25`.
 
 The figures above use a `navmesh.db` made on a PC (see `dist/INSTALL.txt`).
 
@@ -78,7 +81,7 @@ To turn one off, add its line to `sdmc:/switch/openmw/environment.txt`:
 
 ### Optimizations
 
-Each change was measured against the run before it. Run names refer to
+Each change was measured against the run before it, unless its row says otherwise. Run names refer to
 `docs/OPTIMIZATION-HANDOFF.md` and `docs/HANDOFF.md`. "Walking" figures come from hand-walked runs
 along the Vivec canals, measured from 5 s after loading.
 
@@ -87,7 +90,7 @@ along the Vivec canals, measured from 5 s after loading.
 | 120 Hz with VRR (`165187d37c`, `3248ea5c39`) | The game presented at 60 Hz. | A Vivec walk went from 59.5 fps, at the 60 Hz cap, to 84.1 fps on a different walk. | — |
 | `-O3` (`b03861d68e`) | devkitPro's build flags use `-O2`. | The main and draw threads got 8–14% faster. While the GPU was the limit, 61.7 to 62.6 fps (C, O3). | — |
 | Refraction off by default (`b03861d68e`) | Refraction cost 3.7 ms a frame on the GPU. | About 62 to 76 fps (D, H). | — |
-| OunceVK: GPU-marker checks (`patches/ouncevk/0001`) | Zink checks whether the GPU still uses a buffer before each update, and each check was a GPU-service request: 1.8 ms a frame on the draw thread. | Draw-thread time in requests 13.9% to 1.1%; 75.9 to 76.3 fps while the GPU was the limit (H, J). | — |
+| OunceVK: GPU-marker checks (`patches/ouncevk/0001`) | Zink checks whether the GPU still uses a buffer before each update, and each check was a GPU-service request: 1.8 ms a frame on the draw thread. | Draw-thread time in requests 13.9% to 1.1%, about 1.7 ms a frame saved; 75.9 to 76.3 fps while the GPU was the limit (H, J). | — |
 | Read-only `navmesh.db` (`c5b7eb48eb`, `550102469f`) | The write guard refused SQLite's read-write open, and libnx's `fcntl` fails file locks, so the cache was never read. | Loading 4.8 to 3.0 s; 83% of tiles come from the file (K, K2). | [SQLite `immutable`](https://www.sqlite.org/uri.html#uriimmutable) |
 | `min update interval ms = 5000` (`550102469f`) | Vivec's turning banners caused 26 tile rebuilds a second. | 1.6 rebuilds a second; the navmesh thread from 100% to 6% of a core (K3, L). | — |
 | Navmesh tile reports, snapshots and move scheduling (`78cb52b695`, `d34efcff72`, `3dc0e27a86`; stationary fix in `215f3946be`) | A global navmesh version reset OpenMW's skip for unchanged objects; builds read animated geometry outside the lock; each small move rebuilt tiles. An object that stops always commits its final pose. | At a 250 ms update interval: 24.7 to 6.8 rebuilds a second, and the navmesh thread from 92% to 25% (P, Q1). | [OpenMW #4917](https://gitlab.com/OpenMW/openmw/-/issues/4917) |

@@ -114,19 +114,21 @@ maps), particles (2.3 ms) and the crosshair focus raycast (1 ms). MSAA 4x makes 
 
 ## Next steps
 
-1. **Defaults:** decide whether shadows, MSAA 2x and alpha-to-coverage become defaults in
-   `openmw/switch/cmake/SwitchPackage.cmake`.
-2. **Push:** push the fork's `switch2` and this repo's `toolchain`, check that CI passes, and open a
-   draft PR to `master`.
+`docs/OPTIMIZATION-HANDOFF.md` has the detailed state and next steps of the optimization work.
+
+1. **Review:** the draft PR to `master` (#2) is open.
+2. **Benchmark the new defaults:** run `nx2bench` with the terrain reuse distance, the sound preload
+   and staggered shadow cascades on, which are now the defaults, and update the README's Performance
+   table.
 3. **Main thread:** run the focus raycast every second frame (about 0.5 ms), and turn on small feature
-   culling for the shadow cameras (`mwshadowtechnique.cpp:588`).
-4. **Shadows:** update the near shadow map every frame and only the far one every second frame, so
-   near shadows never lag and frame times stop alternating.
-5. **Upstream:** offer `patches/ouncevk/0001` and `0004` to OunceVK, and `0004` to Mesa.
-6. **OpenMW 0.52.0-rc1:** upstream tag `openmw-52-rc1`. Rebase the fork's Switch commits onto it, in a
+   culling for the shadow cameras (`mwshadowtechnique.cpp:588`). The local map's door markers load
+   destination cells on the main thread (55–70 ms spikes), and the first switch to third person
+   loads the player's animations (80 ms).
+4. **Upstream:** offer `patches/ouncevk/0001` and `0004` to OunceVK, and `0004` to Mesa.
+5. **OpenMW 0.52.0-rc1:** upstream tag `openmw-52-rc1`. Rebase the fork's Switch commits onto it, in a
    new branch. It brings a newer OSGoS. Master's OSGoS (`e568aac`) also draws particles as triangles,
    which costs Zink less.
-7. **Docked:** measure at 1080p docked, where the GPU clock is higher.
+6. **Docked:** measure at 1080p docked, where the GPU clock is higher.
 
 ## Working notes
 
