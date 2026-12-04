@@ -8,8 +8,10 @@ antialiasing to 76 fps with both.
 
 - **This repo:** branch `toolchain`. It builds OunceVK from source with the patches in
   `patches/ouncevk`, and its `README.md` lists the base settings and each optimization.
-- **Fork:** `andrewoconnor/openmw-nx`, branch `switch2`, at `1d975177ba`. This repo's submodule
-  pointer is updated to it. That commit makes the terrain reuse distance of 512, the sound preload
+- **Fork:** `andrewoconnor/openmw-nx`, branch `switch2`, at `215f3946be`. This repo's submodule
+  pointer is updated to it. `011376690e` and `215f3946be` fix review findings: a crash on a collision
+  shape without an instance, and stationary commits lost to the AABB filter (see "Navmesh rebuilds
+  from moving objects"). That commit makes the terrain reuse distance of 512, the sound preload
   and the staggered cascades defaults, through `setenv(..., 0)` in `Platform::Switch::init`, so
   `environment.txt` can still turn each off.
 - **Pushed:** neither repo since `dfa207e48e` (fork) and `f089247` (this repo). CI needs the fork
@@ -143,6 +145,15 @@ this CPU, so the navmesh worker ran at 92–100% for as long as the player staye
 - **Result in Q1** (1000 ms interval, 250 ms min update interval): 138 banner moves a second stay
   within the threshold. 1–3 objects go beyond it, never stop, and commit once a second, about 2.6
   tiles each. Rebuilds 24.7/s to 6.8/s, worker 92% to 25%, frame times unchanged.
+- **Stationary commits** (`215f3946be`): the cumulative AABB filter used to skip a stationary
+  commit whose pose lay inside the bounds swept since the last navmesh change, such as a door
+  closing after it opened. The object then left the moving set with its old pose committed, and
+  later rebuilds of its tiles used that pose. A stationary commit now always commits the observed
+  pose and marks its tiles changed; forced commits keep the filter. "NavMesh Recast Unfiltered
+  Stationary Commits" counts the commits the filter would have skipped. Each costs one tile rebuild
+  on the navmesh thread, only when an object stops. Two tests in `tilecachedrecastmeshmanager.cpp`
+  cover a close after an open and a forced commit inside the bounds; with the old filter the first
+  fails. All 37 tests in that file pass in a host build (`.git/scratch/hosttest/navtest.sh`).
 - **Rejected:** a deferral only for scripted moves in `World` (too narrow), skipping banners by name
   or script (asset-specific), and a longer `min update interval ms` alone (it also delays doors).
 
