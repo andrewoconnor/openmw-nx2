@@ -108,7 +108,8 @@ maps), particles (2.3 ms) and the crosshair focus raycast (1 ms). MSAA 4x makes 
 - **Water save:** "Day 1 - 16 Last Seed 2 p.m." at a Vivec waterfront.
 - **`settings.cfg`:** the settings in **Performance**, plus reflection detail 2, water small feature
   culling pixel size 40, maximum light distance 4096, camera y multiplier 0.66,
-  `min update interval ms = 250` and `moving object max commit interval ms = 1000`.
+  `min update interval ms = 250` and `moving object max commit interval ms = 1000`. The last two
+  equal the defaults.
 - **`environment.txt`:** stats file and list (`event;frame_rate;update;engine;rendering;resource`),
   profile, `OPENMW_SWITCH_FRAME_RATES=0,60,1` and `OPENMW_SWITCH_PROFILE_THREADS=all`.
 - **Testing:** the user is patient with hardware tests, but prefers few runs. Give exact file lists

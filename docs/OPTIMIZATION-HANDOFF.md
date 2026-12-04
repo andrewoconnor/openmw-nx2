@@ -8,7 +8,7 @@ antialiasing to 76 fps with both.
 
 - **This repo:** branch `toolchain`. It builds OunceVK from source with the patches in
   `patches/ouncevk`, and its `README.md` lists the base settings and each optimization.
-- **Fork:** `andrewoconnor/openmw-nx`, branch `switch2`, at `8ae90e1be8`. This repo's submodule
+- **Fork:** `andrewoconnor/openmw-nx`, branch `switch2`, at `dad837fed5`. This repo's submodule
   pointer is updated to it. `011376690e` and `215f3946be` fix review findings: a crash on a collision
   shape without an instance, and stationary commits lost to the AABB filter (see "Navmesh rebuilds
   from moving objects"). `a71893647f` drops the `min update interval ms = 5000` override, so OpenMW's
@@ -17,16 +17,14 @@ antialiasing to 76 fps with both.
   `[Sound] preload sound effects` and `[Shadows] stagger shadow map updates`. Their defaults keep
   OpenMW's behaviour, and `defaults.bin` sets 512, true and true. `8ae90e1be8` asks for a
   single-sampled window with one guard that sets the window's antialiasing to 0, in place of three.
+  `dad837fed5` defaults `moving object max commit interval ms` to 1000, the value every run since Q1
+  used, in place of 2000, which was never measured. It stays a setting.
 - **Pushed:** neither repo since `dfa207e48e` (fork) and `f089247` (this repo). CI needs the fork
   pushed before this repo, because it checks out the submodule commit.
-- **On the console:** NRO `6f1319a` (fork `215f3946be`), run as SF1 (`build/runs/2026-12-04-walk-SF1`),
-  a walk with two cell changes: 69.5 fps over 86.6 s, p99 17.37 ms, the navmesh worker 36% busy,
-  no stationary commits. The current build, NRO `afc1356` (fork `8ae90e1be8`), needs its new
-  `defaults.bin` copied with it, and has not been run; the benchmark has not been run with all three
-  on. Since SC1, the fork also
-  removed the terrain view takeover and the third-person camera preload, neither of which ran by
-  default, and limited FFmpeg's WAV stream probe (see Run P1). The ELFs are in `build/profiles/`.
-  Only the NRO changed since P1's `defaults.bin`.
+- **On the console:** NRO `afc1356` (fork `8ae90e1be8`), run as MG1 (see Run MG1). The current
+  build, NRO `0f943fa` (fork `dad837fed5`), differs in `defaults.bin` and the revision line only,
+  and has not been run. The benchmark has not been run with the three new settings on. The ELFs are
+  in `build/profiles/`.
 
 ## Benchmark
 
@@ -62,11 +60,12 @@ under 3 fps need repeated runs.
 | P1 | Sound preload on; walking, one cell change | 67.7 | No sounds loaded during play; startup 5.8 s longer; 4 frames over 34 ms |
 | SC1 | Staggered shadow cascades; walking, one cell change | 67.1 | Frames over 18 ms 2.8% to 0.6%; p99 18.7 to 17.7 ms |
 | PR1 | WAV stream probe ends after the first packet; walking | 68.2 | Sound preload 5.83 to 2.08 s; startup 17.1 to 14.7 s |
+| SF1 | Stationary commit fix; walking, two cell changes | 69.5 | No stationary commits; navmesh worker 36% |
+| MG1 | Settings in place of environment variables, trimmed preload, one MSAA guard; walking | 69.0 | p99 16.89 ms; 0.4% over 18 ms; MSAA on |
 
 ## Final settings
 
-These are the user's settings. They match the fork's Switch defaults apart from the
-`moving object max commit interval ms`, which defaults to 2000:
+These are the user's settings. They match the fork's Switch defaults:
 
     [Video]       antialiasing = 2
     [Water]       shader = true, refraction = false, reflection detail = 2, rtt size = 512,
@@ -142,8 +141,8 @@ this CPU, so the navmesh worker ran at 92–100% for as long as the player staye
   transforms and scalings. New `[Navigator]` settings:
   - `moving object threshold = 7`: moves within it never commit;
   - `moving object time to stationary ms = 500`: commit once still that long;
-  - `moving object max commit interval ms = 2000`: while moving, commit at most this often; 0 commits
-    only once the object stops.
+  - `moving object max commit interval ms = 1000` (2000 until `dad837fed5`): while moving, commit at
+    most this often; 0 commits only once the object stops.
   The check runs on every navigator update, so it doesn't need further moves, and small moves add up
   against the committed pose. Add and remove still apply at once. Threshold 0 and time 0 restore the
   old behaviour. New stats: "NavMesh Recast Commits", "... Stationary Commits",
@@ -707,6 +706,25 @@ The log confirms "Shadow cascades update on alternating frames".
   after (72 ms at 40.4 s), the cell change (117 ms at 65.4 s), and four of 26–30 ms.
 - **Not checked yet:** whether a seam between the cascades shows while turning.
 
+### Run MG1: the settings build
+
+MG1 (`build/runs/2026-12-04-walk-MG1/`) ran NRO `afc1356` (fork `8ae90e1be8`) with the new
+`defaults.bin` and the user's `settings.cfg`, which sets `min update interval ms = 250` and
+`moving object max commit interval ms = 1000`: 68.9 s of walking from 5 s after loading, with one
+cell change at 62.8 s.
+- **Settings in effect:** the trimmed preload line ("55.4547 MiB in 2.14589 s") only comes from the
+  new `defaults.bin`. The log has 36 compressed allocations, as in the other 2x MSAA runs (23
+  without MSAA), so the single-guard window still gets MSAA through the post-processor. Even and odd
+  frames differ by 0.34 ms on median, as in SF1, so the shadow maps are staggered.
+- **Frame times:** 69.0 fps, median 14.51 ms, p99 16.89, p99.9 29.41, 0.4% over 18 ms. Over the
+  same 48 s window, PR1 ran at 68.1 fps and SF1 at 69.3, within walk noise.
+- **Navmesh:** 2.7 forced commits a second, no stationary commits, worker 33% busy.
+- **Spikes:** the cell change (156 ms at 62.8 s, loading and unloading cells), the switch between
+  first and third person (83 ms at 58.7 s, `NpcAnimation::setViewMode`), and two GUI updates
+  (60 and 57 ms at 35.2 s, `WindowManager::update`).
+- **Startup:** `analyze-run.py` reports 19.6 s, but 7.8 s of it is the main menu before the save was
+  chosen; the menu appeared after 9.2 s, as in SF1.
+
 ## Upstream sound changes
 
 OpenMW master (after 0.51) has a series of sound commits by Thomas Portal that address the
@@ -747,9 +765,9 @@ of memory.
 
 ## Next steps
 
-1. **Navmesh defaults:** the user runs `moving object max commit interval ms = 1000`; the default
-   is 2000. Run the benchmark at 2000 if the CPU time matters, then pick one as the Switch default.
-   Add `OPENMW_TERRAIN_TRACE=/switch/openmw/terrain-trace.csv` to that run. Walk and run across open
+1. **Benchmark:** run `nx2bench` with the current build and update the README's Performance table
+   and Status line. The user's two `[Navigator]` lines now equal the defaults and can go. Add
+   `OPENMW_TERRAIN_TRACE=/switch/openmw/terrain-trace.csv` to that run. Walk and run across open
    terrain with `view reuse distance = 512` and look at the far edge.
 2. **Push:** push `switch2` then `toolchain`, and check CI on PR #2. The fork's
    `testpositioncellgrid` case has not been run, because it needs a desktop build.

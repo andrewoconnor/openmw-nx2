@@ -38,8 +38,8 @@ desktop default, 7168 units, with 2x MSAA and shadows on.
 The same build varies by about 3 fps between sessions, so smaller differences need repeated runs. The
 benchmark has not been run yet with all three on.
 
-A hand-walked run along the Vivec canals (PR1), with all three on, ran at 68.2 fps, with p99 17.6 ms
-and 0.5% of frames over 18 ms. Walks are not repeatable, so walking figures compare runs only
+A hand-walked run along the Vivec canals (MG1), with all three on, ran at 69.0 fps, with p99 16.9 ms
+and 0.4% of frames over 18 ms. Walks are not repeatable, so walking figures compare runs only
 roughly.
 
 ### Base settings
@@ -87,7 +87,7 @@ along the Vivec canals, measured from 5 s after loading.
 | Refraction off by default (`b03861d68e`) | Refraction cost 3.7 ms a frame on the GPU. | About 62 to 76 fps (D, H). | — |
 | OunceVK: GPU-marker checks (`patches/ouncevk/0001`) | Zink checks whether the GPU still uses a buffer before each update, and each check was a GPU-service request: 1.8 ms a frame on the draw thread. | Draw-thread time in requests 13.9% to 1.1%, about 1.7 ms a frame saved; 75.9 to 76.3 fps while the GPU was the limit (H, J). | — |
 | Read-only `navmesh.db` (`c5b7eb48eb`, `550102469f`) | The write guard refused SQLite's read-write open, and libnx's `fcntl` fails file locks, so the cache was never read. | Loading 4.8 to 3.0 s; 83% of tiles come from the file (K, K2). | [SQLite `immutable`](https://www.sqlite.org/uri.html#uriimmutable) |
-| Navmesh tile reports, snapshots and move scheduling (`78cb52b695`, `d34efcff72`, `3dc0e27a86`; stationary fix in `215f3946be`) | A global navmesh version reset OpenMW's skip for unchanged objects; builds read animated geometry outside the lock; each small move rebuilt tiles. An object that stops always commits its final pose. | With `min update interval ms = 250` and `moving object max commit interval ms = 1000`: 24.7 to 6.8 rebuilds a second, and the navmesh thread from 92% to 25% (P, Q1). | [OpenMW #4917](https://gitlab.com/OpenMW/openmw/-/issues/4917) |
+| Navmesh tile reports, snapshots and move scheduling (`78cb52b695`, `d34efcff72`, `3dc0e27a86`; stationary fix in `215f3946be`, 1000 ms default in `dad837fed5`) | A global navmesh version reset OpenMW's skip for unchanged objects; builds read animated geometry outside the lock; each small move rebuilt tiles. An object that stops always commits its final pose. | With the defaults, `min update interval ms = 250` and `moving object max commit interval ms = 1000`: 24.7 to 6.8 rebuilds a second, and the navmesh thread from 92% to 25% (P, Q1). | [OpenMW #4917](https://gitlab.com/OpenMW/openmw/-/issues/4917) |
 | OunceVK: compressed colour render targets (`patches/ouncevk/0004`) | NVK reported host image copies as optimal, so Zink asked for them on every colour render target, and NVK turns compression off for those. | With shadows, 63.1 to 69.6 fps; the GPU stopped being the limit (S1, C1). | — |
 | Shadow map reuse (`cfd62b2ea3`, `8270b253de` by kartoffels123; fixes in `1b1ee04aba`) | Culling both shadow maps every frame cost about 3 ms on the main thread. | 69.6 to 79.6 fps (C1, SR2). The fixes keep each map at most one frame old, at 79.5 fps (SR3). | [kartoffels-ci/openmw `topic/shadows`](https://github.com/kartoffels-ci/openmw/tree/topic/shadows), after [CHC++](https://www.cg.tuwien.ac.at/research/publications/2008/mattausch-2008-CHC/) (Mattausch et al., 2008) |
 | MSAA through the post-processor (`abc12a2596`, simplified in `8ae90e1be8`) | The Switch's EGL has no multisampled windows, and asking for one failed to create the window. | Makes MSAA possible. 2x with alpha-to-coverage and 2048 shadow maps costs 79.5 to 76.0 fps; 4x runs at 67.1 (SR3, AA2, AA4). | — |
