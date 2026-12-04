@@ -13,26 +13,41 @@ It's an unofficial port. The OpenMW project doesn't make or support it.
 - **Display:** the game draws at 1920x1080. In handheld mode it runs at up to 120 Hz with variable
   refresh (VRR).
 - **Performance:** in a benchmark at a Vivec waterfront, in handheld mode, the game runs at 76 frames
-  per second with the default settings below. See [Performance](#performance).
+  per second at OpenMW's desktop default view distance, with 2x MSAA and shadows. See
+  [Performance](#performance).
 - **Code:** the engine is [andrewoconnor/openmw-nx](https://github.com/andrewoconnor/openmw-nx),
-  branch `switch2`, in `openmw/`. It's a fork of the Switch 1 port of OpenMW 0.51 by Seamus McGrath.
+  branch `switch2`, in `openmw/`. It's a fork of
+  [Seamus McGrath's Switch 1 port of OpenMW 0.51](https://github.com/seamusduncmcgrath/openmw-nx).
   `openmw/switch/README.md` describes the port.
 
 `docs/HANDOFF.md` records what has been measured and decided, and what comes next.
-`docs/RESEARCH.md` is the original plan.
+`docs/OPTIMIZATION-HANDOFF.md` has the runs behind the figures below. `docs/RESEARCH.md` is the
+original plan.
 
 ## Performance
 
 The benchmark (`bench/data`, `nx2bench`) loads a save at a Vivec waterfront, waits 10 seconds, and
 turns the player twice in 60 seconds. All figures are in handheld mode, where the CPU runs at
-1100 MHz and the GPU at 561 MHz, at 1920x1080 and 120 Hz with VRR.
+1100 MHz and the GPU at 561 MHz, at 1920x1080 and 120 Hz with VRR. The view distance is OpenMW's
+desktop default, 7168 units, with 2x MSAA and shadows on.
+
+| Run | Settings | fps | Median | p99 | p99.9 |
+| --- | --- | --- | --- | --- | --- |
+| T1 | Defaults | 76.9 | 13.2 ms | 16.0 ms | 38.2 ms |
+| R1 | Defaults and `OPENMW_TERRAIN_REUSE_DISTANCE=512` | 75.8 | 13.6 ms | 16.3 ms | 27.5 ms |
+
+The same build varies by about 3 fps between sessions, so smaller differences need repeated runs.
+
+A hand-walked run along the Vivec canals (SC1), with all three optional switches below on, ran at
+67.1 fps, with p99 17.7 ms and 0.6% of frames over 18 ms. Walks are not repeatable, so walking
+figures compare runs only roughly.
 
 ### Base settings
 
 The build sets these by default. Your own `settings.cfg` overrides them.
 
-- **Video:** 1920x1080, `antialiasing = 2`.
-- **Camera:** `viewing distance = 7168`.
+- **Video:** 1920x1080, `antialiasing = 2` (2x MSAA).
+- **Camera:** `viewing distance = 7168`, OpenMW's desktop default.
 - **Terrain:** `distant terrain = true`.
 - **Water:** `shader = true`, `refraction = false`, `reflection detail = 2` (terrain and buildings),
   `rtt size = 512`, `small feature culling pixel size = 40`.
@@ -43,30 +58,50 @@ The build sets these by default. Your own `settings.cfg` overrides them.
   `shadow map resolution = 2048`, `shadow update interval = 2`.
 - **Navigator:** `enable nav mesh disk cache = true`, `write to navmeshdb = false`,
   `min update interval ms = 5000`.
+- **Sound:** `buffer cache min = 144`, `buffer cache max = 160`.
 - **Input:** `camera y multiplier = 0.66`.
 
-With these and a `navmesh.db` made on a PC (see `dist/INSTALL.txt`), the benchmark runs at 76 fps.
-99% of frames take under 16.5 ms.
+The figures above use a `navmesh.db` made on a PC (see `dist/INSTALL.txt`).
 
-### Improvements
+### Optional switches
 
-Each was measured on its own, against the run before it:
+These are off by default. Turn them on with a line each in `sdmc:/switch/openmw/environment.txt`:
 
-| Change | Effect |
-| --- | --- |
-| 120 Hz with VRR | The frame rate goes above 60 and varies smoothly. |
-| Refraction off | 62 to 76 fps. Refraction cost 3.7 ms a frame on the GPU. |
-| `-O3` | The main and draw threads got 8–14% faster. |
-| OunceVK: GPU-marker checks (`patches/ouncevk/0001`) | The draw thread spends 1.7 ms a frame less on GPU-service requests. |
-| `navmesh.db` made on a PC, read-only | Loading is 1.8 s faster. 83% of the tiles come from the file. |
-| `min update interval ms = 5000` | Turning banners no longer keep a CPU core busy rebuilding navmesh tiles. |
-| Shadows on, before the fixes below | 76 to 63 fps. |
-| OunceVK: compressed colour render targets (`patches/ouncevk/0004`) | With shadows, 63 to 70 fps. The GPU stops being the limit. |
-| Shadow map reuse, every second frame | With shadows, 70 to 80 fps. |
-| MSAA 2x, alpha-to-coverage and 2048 shadow maps | 80 to 76 fps. MSAA 4x runs at 67 fps instead. |
+- `OPENMW_TERRAIN_REUSE_DISTANCE=512`: rebuild the terrain view only after the camera moves 512
+  units, instead of 150.
+- `OPENMW_SOUND_PRELOAD=1`: decode every sound effect while the game data loads.
+- `OPENMW_SHADOW_STAGGER=1`: render one shadow map per frame, alternating, instead of both every
+  second frame.
 
-The main thread and the GPU now take about the same time per frame. `openmw/switch/README.md`
-describes the engine changes, and `docs/HANDOFF.md` the runs behind these figures.
+### Optimizations
+
+Each change was measured against the run before it. Run names refer to
+`docs/OPTIMIZATION-HANDOFF.md` and `docs/HANDOFF.md`. "Walking" figures come from hand-walked runs
+along the Vivec canals, measured from 5 s after loading.
+
+| Change | Why | Uplift | Source |
+| --- | --- | --- | --- |
+| 120 Hz with VRR (`165187d37c`, `3248ea5c39`) | The game presented at 60 Hz. | A Vivec walk went from 59.5 fps, at the 60 Hz cap, to 84.1 fps on a different walk. | — |
+| `-O3` (`b03861d68e`) | devkitPro's build flags use `-O2`. | The main and draw threads got 8–14% faster. While the GPU was the limit, 61.7 to 62.6 fps (C, O3). | — |
+| Refraction off by default (`b03861d68e`) | Refraction cost 3.7 ms a frame on the GPU. | About 62 to 76 fps (D, H). | — |
+| OunceVK: GPU-marker checks (`patches/ouncevk/0001`) | Zink checks whether the GPU still uses a buffer before each update, and each check was a GPU-service request: 1.8 ms a frame on the draw thread. | Draw-thread time in requests 13.9% to 1.1%; 75.9 to 76.3 fps while the GPU was the limit (H, J). | — |
+| Read-only `navmesh.db` (`c5b7eb48eb`, `550102469f`) | The write guard refused SQLite's read-write open, and libnx's `fcntl` fails file locks, so the cache was never read. | Loading 4.8 to 3.0 s; 83% of tiles come from the file (K, K2). | [SQLite `immutable`](https://www.sqlite.org/uri.html#uriimmutable) |
+| `min update interval ms = 5000` (`550102469f`) | Vivec's turning banners caused 26 tile rebuilds a second. | 1.6 rebuilds a second; the navmesh thread from 100% to 6% of a core (K3, L). | — |
+| Navmesh tile reports, snapshots and move scheduling (`78cb52b695`, `d34efcff72`, `3dc0e27a86`) | A global navmesh version reset OpenMW's skip for unchanged objects; builds read animated geometry outside the lock; each small move rebuilt tiles. | At a 250 ms update interval: 24.7 to 6.8 rebuilds a second, and the navmesh thread from 92% to 25% (P, Q1). | [OpenMW #4917](https://gitlab.com/OpenMW/openmw/-/issues/4917) |
+| OunceVK: compressed colour render targets (`patches/ouncevk/0004`) | NVK reported host image copies as optimal, so Zink asked for them on every colour render target, and NVK turns compression off for those. | With shadows, 63.1 to 69.6 fps; the GPU stopped being the limit (S1, C1). | — |
+| Shadow map reuse (`cfd62b2ea3`, `8270b253de` by kartoffels123; fixes in `1b1ee04aba`) | Culling both shadow maps every frame cost about 3 ms on the main thread. | 69.6 to 79.6 fps (C1, SR2). The fixes keep each map at most one frame old, at 79.5 fps (SR3). | [kartoffels-ci/openmw `topic/shadows`](https://github.com/kartoffels-ci/openmw/tree/topic/shadows), after [CHC++](https://www.cg.tuwien.ac.at/research/publications/2008/mattausch-2008-CHC/) (Mattausch et al., 2008) |
+| MSAA through the post-processor (`abc12a2596`) | The Switch's EGL has no multisampled windows, and asking for one failed to create the window. | Makes MSAA possible. 2x with alpha-to-coverage and 2048 shadow maps costs 79.5 to 76.0 fps; 4x runs at 67.1 (SR3, AA2, AA4). | — |
+| OSG stats kept in memory until quitting (`8da92a262c`) | Benchmark runs wrote the stats to the SD card every 4 MB. | Benchmark runs only: five 50–65 ms stalls per run are gone; p99.9 55.4 to 38.2 ms (Q1, T1). | — |
+| Upstream terrain preload fixes (`2c913a3412`, `3bb14b9fd2`) | Preloading started too late for a moving player, and ignored a camera away from the player. | Not measured on their own. | Cherry-picks of [`2c8dfb87`](https://gitlab.com/OpenMW/openmw/-/commit/2c8dfb878ab53ff56b0ed1fae76595307e28efd6) and [`b2dc25ae`](https://gitlab.com/OpenMW/openmw/-/commit/b2dc25aeb32c96df2d7e9e7b308a67b4b2d990c1) |
+| Terrain view reuse distance (`c2793ec6a8`, optional) | After 30 s idle, the vanity camera moves about 200 units in one frame. Past 150 units the terrain view is rebuilt, and 6 missing chunks were built during culling: an 80–90 ms frame. | Benchmark: that frame is gone; p99.9 38.2 to 27.5 ms, frames over 34 ms 0.2% to 0% (T1, R1). Walking: 3 chunks built during culling in 52 s (W1). | OpenMW's own [`ViewDataMap`](https://gitlab.com/OpenMW/openmw/-/blob/master/components/terrain/viewdata.hpp) comment, which says a larger reuse distance is safe |
+| MyGUI vertex buffers as `GL_STREAM_DRAW` (`7282f94814`) | Mesa's threaded context keeps a CPU copy of small non-stream buffers, and fills it on a partial update by reading the buffer back from the GPU. | Walking: draw-thread waits for the GPU from MyGUI, 274 to 0 samples. | [Mesa buffer mapping](https://docs.mesa3d.org/gallium/buffermapping.html), [`zink_resource.c`](https://gitlab.freedesktop.org/mesa/mesa/-/blob/main/src/gallium/drivers/zink/zink_resource.c) |
+| Terrain blendmap mipmaps built on the CPU (`7282f94814`) | Mesa built mipmaps for the `GL_ALPHA` blendmaps on the CPU, reading each texture back from the GPU. | Walking: waits from mipmap generation, 176 to 6 samples. With the MyGUI change, p99 26.3 to 18.3 ms (W1, W2). | [`osg::Image::setMipmapLevels`](https://github.com/openscenegraph/OpenSceneGraph/blob/master/include/osg/Image) |
+| FFmpeg: demuxer from the file extension, no stream info scan (`2e256140a8`, `29c9590eed`) | Each sound load ran every format's probe. | Walking: format checks per slow sound load, 15 to 8 ms (W2, W3). | Cherry-picks of [`690395d9`](https://gitlab.com/OpenMW/openmw/-/commit/690395d909ea6d088454d994a1d2802b6aafa41a) and [`6c985d47`](https://gitlab.com/OpenMW/openmw/-/commit/6c985d47c92b4d8a8f0969161927ff8357632001) |
+| Sound effect preload (`d64a9f8ab2`, optional) | The first play of each sound decoded it on the main thread, 37–60 ms. | Walking: no sounds loaded during play; frames over 34 ms, 7 to 4 (W3, P1). Costs 5.8 s of startup and 43 MiB. | Upstream's sound head cache and warm queue, [`9ec49cfb`](https://gitlab.com/OpenMW/openmw/-/commit/9ec49cfb4709cbfd8f14e97f5b9a558b71b8184f) and [`62dc7eb0`](https://gitlab.com/OpenMW/openmw/-/commit/62dc7eb099805f8d4021ff20b37bf3ee998ad895) |
+| Staggered shadow cascades (`4c2ccc8253`, optional) | Both shadow maps rendered on the same frame, so every second frame was 2–3 ms slower. | Walking: frames over 18 ms 2.8% to 0.6%, p99 18.7 to 17.7 ms (P1, SC1). | [Unreal Engine directional lights](https://dev.epicgames.com/documentation/unreal-engine/directional-lights-in-unreal-engine) |
+
+The main thread now sets the frame rate, with culling, particles, CPU skinning and the crosshair
+raycast as its largest costs. `docs/OPTIMIZATION-HANDOFF.md` has the profiles.
 
 ## Install
 
@@ -142,7 +177,8 @@ CI rejects tags in any other format.
 3. turns the player two full circles over 60 s;
 4. quits.
 
-It writes `nx2bench: start` and `nx2bench: end` to the log.
+It writes `nx2bench: start` and `nx2bench: end` to the log. The controls stay idle, so after 30 s
+the game switches to its vanity camera, behind the player, for the rest of the run.
 
 To run it:
 1. Copy the contents of `bench/data` to `sdmc:/switch/openmw/data/`.
@@ -153,6 +189,10 @@ To run it:
 5. Copy `openmw.log` and `osg_stats.txt` to a folder, then run `scripts/analyze-run.py <folder>...`.
 
 Remove the `content=` line to play normally again.
+
+`scripts/analyze-run.py` also reads runs without the benchmark, such as a walk, from 5 s after loading
+to the end. It prints frame times for even and odd frames, the sound buffer counters, and the startup
+time. With `OPENMW_TERRAIN_TRACE` set, `scripts/analyze-terrain-trace.py` reads the terrain trace.
 
 ## File system safety
 

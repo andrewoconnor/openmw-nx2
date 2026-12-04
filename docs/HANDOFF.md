@@ -2,6 +2,7 @@
 
 The current state of the Switch 2 port, for the next person or agent to pick up. `README.md`
 covers building and installing. `openmw/switch/README.md` covers the port itself.
+`docs/OPTIMIZATION-HANDOFF.md` covers the optimization cycle of 1–3 December 2026.
 
 ## State
 
