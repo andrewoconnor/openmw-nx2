@@ -8,19 +8,20 @@ antialiasing to 76 fps with both.
 
 - **This repo:** branch `toolchain`. It builds OunceVK from source with the patches in
   `patches/ouncevk`, and its `README.md` lists the base settings and each optimization.
-- **Fork:** `andrewoconnor/openmw-nx`, branch `switch2`, at `22e7beaf5f`. This repo's submodule
+- **Fork:** `andrewoconnor/openmw-nx`, branch `switch2`, at `8ae90e1be8`. This repo's submodule
   pointer is updated to it. `011376690e` and `215f3946be` fix review findings: a crash on a collision
   shape without an instance, and stationary commits lost to the AABB filter (see "Navmesh rebuilds
   from moving objects"). `a71893647f` drops the `min update interval ms = 5000` override, so OpenMW's
   250 ms applies. `9e509b9ac7` trims the sound preload to its load loop and one log line.
   `22e7beaf5f` turns the three environment variables into settings: `[Terrain] view reuse distance`,
   `[Sound] preload sound effects` and `[Shadows] stagger shadow map updates`. Their defaults keep
-  OpenMW's behaviour, and `defaults.bin` sets 512, true and true.
+  OpenMW's behaviour, and `defaults.bin` sets 512, true and true. `8ae90e1be8` asks for a
+  single-sampled window with one guard that sets the window's antialiasing to 0, in place of three.
 - **Pushed:** neither repo since `dfa207e48e` (fork) and `f089247` (this repo). CI needs the fork
   pushed before this repo, because it checks out the submodule commit.
 - **On the console:** NRO `6f1319a` (fork `215f3946be`), run as SF1 (`build/runs/2026-12-04-walk-SF1`),
   a walk with two cell changes: 69.5 fps over 86.6 s, p99 17.37 ms, the navmesh worker 36% busy,
-  no stationary commits. The current build, NRO `30403ef` (fork `22e7beaf5f`), needs its new
+  no stationary commits. The current build, NRO `afc1356` (fork `8ae90e1be8`), needs its new
   `defaults.bin` copied with it, and has not been run; the benchmark has not been run with all three
   on. Since SC1, the fork also
   removed the terrain view takeover and the third-person camera preload, neither of which ran by
