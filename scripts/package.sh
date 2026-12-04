@@ -40,6 +40,19 @@ copy boost "$build/switch-deps/boost_1_88_0/LICENSE_1_0.txt"
 copy icu "$build/switch-deps/icu/LICENSE"
 copy osg-ffmpeg-videoplayer "$root/openmw/extern/osg-ffmpeg-videoplayer/License.txt"
 
+notice() {
+    mkdir -p "$licenses/$1"
+    cat > "$licenses/$1/NOTICE.txt"
+    grep -q "Permission" "$licenses/$1/NOTICE.txt"
+}
+extern="$root/openmw/extern"
+sed -n '1,/^#ifndef SOL_HPP/p' "$extern/sol3/sol/sol.hpp" | sed '$d; s|^// \{0,1\}||' | notice sol3
+sed -n '/^\/\* ---/,/--- \*\/$/p' "$extern/oics/include/oics/ICSPrerequisites.h" | notice oics
+for file in tinyxml.h tinystr.h; do
+    sed -n '1,/^\*\//p' "$extern/oics/tinyxml/$file"
+done | notice tinyxml
+sed -n '/^\/\*\*/,/^ \*\//p' "$extern/Base64/Base64.h" | notice base64
+
 cat > "$stage/SOURCE.txt" <<SOURCE
 The source code of OpenMW for Switch 2, version $version:
 

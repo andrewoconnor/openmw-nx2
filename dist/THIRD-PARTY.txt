@@ -10,8 +10,11 @@ Boost                      Boost Software License 1.0     boost/LICENSE_1_0.txt
 ICU                        Unicode License v3             icu/LICENSE
 SQLite                     public domain
 osg-ffmpeg-videoplayer     zlib                           osg-ffmpeg-videoplayer/License.txt
-sol2/sol3                  MIT                            in the source, extern/sol3
-oics                       zlib                           in the source, extern/oics
+sol2/sol3                  MIT                            sol3/NOTICE.txt
+oics                       MIT                            oics/NOTICE.txt
+TinyXML (in oics)          zlib                           tinyxml/NOTICE.txt
+Base64 (tomykaira)         MIT                            base64/NOTICE.txt
+MurmurHash3 (smhasher)     public domain
 SDL 2                      zlib                           SDL2-zlib.txt
 FFmpeg                     LGPL-2.1-or-later              FFmpeg-LICENSE.md, FFmpeg-COPYING.*
 OpenAL Soft                LGPL-2.0-or-later              openal-soft-COPYING.txt
