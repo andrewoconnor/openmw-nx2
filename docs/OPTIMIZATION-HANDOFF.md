@@ -8,13 +8,14 @@ antialiasing to 76 fps with both.
 
 - **This repo:** branch `toolchain`. It builds OunceVK from source with the patches in
   `patches/ouncevk`, and its `README.md` lists the base settings and each optimization.
-- **Fork:** `andrewoconnor/openmw-nx`, branch `switch2`, at `e801feec6a`. This repo's submodule
+- **Fork:** `andrewoconnor/openmw-nx`, branch `switch2`, at `e704f32e7e`. This repo's submodule
   pointer is updated to it.
-- **Pushed:** neither repo since `dfa207e48e` (fork) and `12538b6` (this repo). CI needs the fork
+- **Pushed:** neither repo since `dfa207e48e` (fork) and `f089247` (this repo). CI needs the fork
   pushed before this repo, because it checks out the submodule commit.
-- **On the console:** NRO `6fbe200` (fork `4c2ccc8253`), run as SC1. The current build is NRO
-  `15285fe` (fork `e801feec6a`), which removes the terrain view takeover and the third-person camera
-  preload; neither ran by default. The ELFs are in `build/profiles/`. Only the NRO changed since
+- **On the console:** the current build, NRO
+  `d931ac0` (fork `e704f32e7e`), run as PR1. It removes the terrain view takeover and the
+  third-person camera preload, neither of which ran by default, and limits FFmpeg's WAV stream probe
+  (see Run P1). The ELFs are in `build/profiles/`. Only the NRO changed since
   P1's `defaults.bin`.
 
 ## Benchmark
@@ -50,6 +51,7 @@ under 3 fps need repeated runs.
 | W3 | Upstream `690395d9` and `6c985d47`; walking, one cell change | 66.9 | Probing per sound load 15 to 8 ms; now during the first reads |
 | P1 | Sound preload on; walking, one cell change | 67.7 | No sounds loaded during play; startup 5.8 s longer; 4 frames over 34 ms |
 | SC1 | Staggered shadow cascades; walking, one cell change | 67.1 | Frames over 18 ms 2.8% to 0.6%; p99 18.7 to 17.7 ms |
+| PR1 | WAV stream probe ends after the first packet; walking | 68.2 | Sound preload 5.83 to 2.08 s; startup 17.1 to 14.7 s |
 
 ## Final settings
 
@@ -607,6 +609,21 @@ walking from 5 s after loading, with a cell change at 74.1 s.
   door markers loading a destination cell (67 and 70 ms at 41.1 s), the first camera switch (83 ms
   at 63.0 s) and the cell change (140 ms at 74.1 s).
 
+Fork commit `e704f32e7e` sets `probesize` to 32 right after a WAV opens with the named demuxer.
+`probe_codec` in `demux.c` then ends the stream probe on the first packet (4 KiB for 22 kHz mono),
+with one pass over the demuxers instead of one each time the buffer doubles up to 64 KiB. On a PC,
+with Homebrew's FFmpeg 9.1, opening and reading a 106 KB 16-bit WAV went from 2.63 to 0.12 ms, with
+identical output (`.git/scratch/probebench`). 8-bit WAVs and MP3s never had this probe.
+
+PR1 (`build/runs/2026-12-04-walk-PR1/`, NRO `d931ac0`, same switches as SC1) measured it on the
+console:
+- **Preload:** 5.83 to 2.08 s for the same 259 sounds and 55.5 MiB. Startup, from the first log line
+  to the first cell load, 17.1 to 14.7 s.
+- **What remains** (1,018 main-thread samples): SD reads 65%, opening files 16%, format checks 11%
+  (from 1,777 samples to 112), OpenAL upload 9%. The reads come to about 42 MB/s; each open costs
+  about 1.2 ms.
+- **Frame times** while walking: median 14.66 ms, p99 17.64, 0.5% over 18 ms, in line with SC1.
+
 Still to run: the same walk without the preload on this build, and the benchmark with and without.
 
 Frame times in P1, 30.5–74 s:
@@ -724,7 +741,7 @@ of memory.
    with it and look at the far edge before making it the Switch default. With NRO `660fa45`, repeat
    the benchmark and the W1 walk, and check that the MyGUI and blendmap waits are gone from the draw
    thread.
-2. **Commit and push:** update the submodule pointer to `e801feec6a`, commit `scripts/analyze-run.py`
+2. **Commit and push:** update the submodule pointer to `e704f32e7e`, commit `scripts/analyze-run.py`
    and `scripts/analyze-terrain-trace.py`, push `switch2` then `toolchain`, check CI, open a draft
    PR. The fork's new `testpositioncellgrid` case has not been run, because it needs a desktop build.
 3. **Tests:** the navmesh changes have no unit tests. Scenarios to cover: continuously animated
