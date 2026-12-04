@@ -33,14 +33,15 @@ desktop default, 7168 units, with 2x MSAA and shadows on.
 
 | Run | Settings | fps | Median | p99 | p99.9 |
 | --- | --- | --- | --- | --- | --- |
-| T1 | Defaults | 76.9 | 13.2 ms | 16.0 ms | 38.2 ms |
-| R1 | Defaults and `OPENMW_TERRAIN_REUSE_DISTANCE=512` | 75.8 | 13.6 ms | 16.3 ms | 27.5 ms |
+| T1 | Before the three port defaults below | 76.9 | 13.2 ms | 16.0 ms | 38.2 ms |
+| R1 | With the terrain reuse distance | 75.8 | 13.6 ms | 16.3 ms | 27.5 ms |
 
-The same build varies by about 3 fps between sessions, so smaller differences need repeated runs.
+The same build varies by about 3 fps between sessions, so smaller differences need repeated runs. The
+benchmark has not been run yet with all three port defaults on.
 
-A hand-walked run along the Vivec canals (SC1), with all three optional switches below on, ran at
-67.1 fps, with p99 17.7 ms and 0.6% of frames over 18 ms. Walks are not repeatable, so walking
-figures compare runs only roughly.
+A hand-walked run along the Vivec canals (PR1), with all three on, ran at 68.2 fps, with p99 17.6 ms
+and 0.5% of frames over 18 ms. Walks are not repeatable, so walking figures compare runs only
+roughly.
 
 ### Base settings
 
@@ -63,15 +64,17 @@ The build sets these by default. Your own `settings.cfg` overrides them.
 
 The figures above use a `navmesh.db` made on a PC (see `dist/INSTALL.txt`).
 
-### Optional switches
+### Port defaults
 
-These are off by default. Turn them on with a line each in `sdmc:/switch/openmw/environment.txt`:
+The port also turns these on. They aren't OpenMW settings, so `settings.cfg` doesn't change them.
+To turn one off, add its line to `sdmc:/switch/openmw/environment.txt`:
 
-- `OPENMW_TERRAIN_REUSE_DISTANCE=512`: rebuild the terrain view only after the camera moves 512
-  units, instead of 150.
-- `OPENMW_SOUND_PRELOAD=1`: decode every sound effect while the game data loads.
-- `OPENMW_SHADOW_STAGGER=1`: render one shadow map per frame, alternating, instead of both every
-  second frame.
+- **Terrain reuse distance 512:** the terrain view is rebuilt only after the camera moves 512 units,
+  not 150. `OPENMW_TERRAIN_REUSE_DISTANCE=150` restores OpenMW's default.
+- **Sound preload:** every sound effect is decoded while the game data loads, which adds about 2 s
+  to startup. `OPENMW_SOUND_PRELOAD=0` turns it off.
+- **Staggered shadow cascades:** one shadow map renders per frame, alternating, instead of both
+  every second frame. `OPENMW_SHADOW_STAGGER=0` turns it off.
 
 ### Optimizations
 
@@ -93,13 +96,13 @@ along the Vivec canals, measured from 5 s after loading.
 | MSAA through the post-processor (`abc12a2596`) | The Switch's EGL has no multisampled windows, and asking for one failed to create the window. | Makes MSAA possible. 2x with alpha-to-coverage and 2048 shadow maps costs 79.5 to 76.0 fps; 4x runs at 67.1 (SR3, AA2, AA4). | — |
 | OSG stats kept in memory until quitting (`8da92a262c`) | Benchmark runs wrote the stats to the SD card every 4 MB. | Benchmark runs only: five 50–65 ms stalls per run are gone; p99.9 55.4 to 38.2 ms (Q1, T1). | — |
 | Upstream terrain preload fixes (`2c913a3412`, `3bb14b9fd2`) | Preloading started too late for a moving player, and ignored a camera away from the player. | Not measured on their own. | Cherry-picks of [`2c8dfb87`](https://gitlab.com/OpenMW/openmw/-/commit/2c8dfb878ab53ff56b0ed1fae76595307e28efd6) and [`b2dc25ae`](https://gitlab.com/OpenMW/openmw/-/commit/b2dc25aeb32c96df2d7e9e7b308a67b4b2d990c1) |
-| Terrain view reuse distance (`c2793ec6a8`, optional) | After 30 s idle, the vanity camera moves about 200 units in one frame. Past 150 units the terrain view is rebuilt, and 6 missing chunks were built during culling: an 80–90 ms frame. | Benchmark: that frame is gone; p99.9 38.2 to 27.5 ms, frames over 34 ms 0.2% to 0% (T1, R1). Walking: 3 chunks built during culling in 52 s (W1). | OpenMW's own [`ViewDataMap`](https://gitlab.com/OpenMW/openmw/-/blob/master/components/terrain/viewdata.hpp) comment, which says a larger reuse distance is safe |
+| Terrain view reuse distance (`c2793ec6a8`; default in `1d975177ba`) | After 30 s idle, the vanity camera moves about 200 units in one frame. Past 150 units the terrain view is rebuilt, and 6 missing chunks were built during culling: an 80–90 ms frame. | Benchmark: that frame is gone; p99.9 38.2 to 27.5 ms, frames over 34 ms 0.2% to 0% (T1, R1). Walking: 3 chunks built during culling in 52 s (W1). | OpenMW's own [`ViewDataMap`](https://gitlab.com/OpenMW/openmw/-/blob/master/components/terrain/viewdata.hpp) comment, which says a larger reuse distance is safe |
 | MyGUI vertex buffers as `GL_STREAM_DRAW` (`7282f94814`) | Mesa's threaded context keeps a CPU copy of small non-stream buffers, and fills it on a partial update by reading the buffer back from the GPU. | Walking: draw-thread waits for the GPU from MyGUI, 274 to 0 samples. | [Mesa buffer mapping](https://docs.mesa3d.org/gallium/buffermapping.html), [`zink_resource.c`](https://gitlab.freedesktop.org/mesa/mesa/-/blob/main/src/gallium/drivers/zink/zink_resource.c) |
 | Terrain blendmap mipmaps built on the CPU (`7282f94814`) | Mesa built mipmaps for the `GL_ALPHA` blendmaps on the CPU, reading each texture back from the GPU. | Walking: waits from mipmap generation, 176 to 6 samples. With the MyGUI change, p99 26.3 to 18.3 ms (W1, W2). | [`osg::Image::setMipmapLevels`](https://github.com/openscenegraph/OpenSceneGraph/blob/master/include/osg/Image) |
 | FFmpeg: demuxer from the file extension, no stream info scan (`2e256140a8`, `29c9590eed`) | Each sound load ran every format's probe. | Walking: format checks per slow sound load, 15 to 8 ms (W2, W3). | Cherry-picks of [`690395d9`](https://gitlab.com/OpenMW/openmw/-/commit/690395d909ea6d088454d994a1d2802b6aafa41a) and [`6c985d47`](https://gitlab.com/OpenMW/openmw/-/commit/6c985d47c92b4d8a8f0969161927ff8357632001) |
 | FFmpeg: WAV stream probe ends after the first packet (`e704f32e7e`) | For 16-bit PCM, FFmpeg's WAV demuxer probes the samples for another codec, running every demuxer's probe each time its buffer doubled, up to 64 KiB. In the sound preload this was 62% of the time. | Sound preload 5.83 to 2.08 s, and startup 17.1 to 14.7 s (SC1, PR1). Format checks in the preload, 1,777 to 112 samples. | [FFmpeg `wavdec.c`](https://github.com/FFmpeg/FFmpeg/blob/release/7.1/libavformat/wavdec.c) and [`demux.c`](https://github.com/FFmpeg/FFmpeg/blob/release/7.1/libavformat/demux.c) |
-| Sound effect preload (`d64a9f8ab2`, optional) | The first play of each sound decoded it on the main thread, 37–60 ms. | Walking: no sounds loaded during play; frames over 34 ms, 7 to 4 (W3, P1). Costs 2.1 s of startup and 43 MiB, after the WAV probe fix (5.8 s before). | Upstream's sound head cache and warm queue, [`9ec49cfb`](https://gitlab.com/OpenMW/openmw/-/commit/9ec49cfb4709cbfd8f14e97f5b9a558b71b8184f) and [`62dc7eb0`](https://gitlab.com/OpenMW/openmw/-/commit/62dc7eb099805f8d4021ff20b37bf3ee998ad895) |
-| Staggered shadow cascades (`4c2ccc8253`, optional) | Both shadow maps rendered on the same frame, so every second frame was 2–3 ms slower. | Walking: frames over 18 ms 2.8% to 0.6%, p99 18.7 to 17.7 ms (P1, SC1). | [Unreal Engine directional lights](https://dev.epicgames.com/documentation/unreal-engine/directional-lights-in-unreal-engine) |
+| Sound effect preload (`d64a9f8ab2`; default in `1d975177ba`) | The first play of each sound decoded it on the main thread, 37–60 ms. | Walking: no sounds loaded during play; frames over 34 ms, 7 to 4 (W3, P1). Costs 2.1 s of startup and 43 MiB, after the WAV probe fix (5.8 s before). | Upstream's sound head cache and warm queue, [`9ec49cfb`](https://gitlab.com/OpenMW/openmw/-/commit/9ec49cfb4709cbfd8f14e97f5b9a558b71b8184f) and [`62dc7eb0`](https://gitlab.com/OpenMW/openmw/-/commit/62dc7eb099805f8d4021ff20b37bf3ee998ad895) |
+| Staggered shadow cascades (`4c2ccc8253`; default in `1d975177ba`) | Both shadow maps rendered on the same frame, so every second frame was 2–3 ms slower. | Walking: frames over 18 ms 2.8% to 0.6%, p99 18.7 to 17.7 ms (P1, SC1). | [Unreal Engine directional lights](https://dev.epicgames.com/documentation/unreal-engine/directional-lights-in-unreal-engine) |
 
 The main thread now sets the frame rate, with culling, particles, CPU skinning and the crosshair
 raycast as its largest costs. `docs/OPTIMIZATION-HANDOFF.md` has the profiles.

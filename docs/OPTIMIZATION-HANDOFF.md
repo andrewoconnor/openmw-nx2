@@ -8,15 +8,18 @@ antialiasing to 76 fps with both.
 
 - **This repo:** branch `toolchain`. It builds OunceVK from source with the patches in
   `patches/ouncevk`, and its `README.md` lists the base settings and each optimization.
-- **Fork:** `andrewoconnor/openmw-nx`, branch `switch2`, at `e704f32e7e`. This repo's submodule
-  pointer is updated to it.
+- **Fork:** `andrewoconnor/openmw-nx`, branch `switch2`, at `1d975177ba`. This repo's submodule
+  pointer is updated to it. That commit makes the terrain reuse distance of 512, the sound preload
+  and the staggered cascades defaults, through `setenv(..., 0)` in `Platform::Switch::init`, so
+  `environment.txt` can still turn each off.
 - **Pushed:** neither repo since `dfa207e48e` (fork) and `f089247` (this repo). CI needs the fork
   pushed before this repo, because it checks out the submodule commit.
-- **On the console:** the current build, NRO
-  `d931ac0` (fork `e704f32e7e`), run as PR1. It removes the terrain view takeover and the
-  third-person camera preload, neither of which ran by default, and limits FFmpeg's WAV stream probe
-  (see Run P1). The ELFs are in `build/profiles/`. Only the NRO changed since
-  P1's `defaults.bin`.
+- **On the console:** NRO `d931ac0` (fork `e704f32e7e`), run as PR1 with all three switches set in
+  `environment.txt`. The current build, NRO `361a818` (fork `1d975177ba`), only adds the defaults,
+  and has not been run; the benchmark has not been run with all three on. Since SC1, the fork also
+  removed the terrain view takeover and the third-person camera preload, neither of which ran by
+  default, and limited FFmpeg's WAV stream probe (see Run P1). The ELFs are in `build/profiles/`.
+  Only the NRO changed since P1's `defaults.bin`.
 
 ## Benchmark
 
@@ -741,7 +744,7 @@ of memory.
    with it and look at the far edge before making it the Switch default. With NRO `660fa45`, repeat
    the benchmark and the W1 walk, and check that the MyGUI and blendmap waits are gone from the draw
    thread.
-2. **Commit and push:** update the submodule pointer to `e704f32e7e`, commit `scripts/analyze-run.py`
+2. **Commit and push:** update the submodule pointer to `1d975177ba`, commit `scripts/analyze-run.py`
    and `scripts/analyze-terrain-trace.py`, push `switch2` then `toolchain`, check CI, open a draft
    PR. The fork's new `testpositioncellgrid` case has not been run, because it needs a desktop build.
 3. **Tests:** the navmesh changes have no unit tests. Scenarios to cover: continuously animated
