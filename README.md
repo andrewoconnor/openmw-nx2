@@ -108,8 +108,9 @@ raycast as its largest costs.
    [latest release](https://github.com/andrewoconnor/openmw-nx2/releases/latest), and extract it. The
    release's `.elf.zst` file isn't needed for playing.
 2. Copy its `switch` folder to the root of the SD card.
-3. Copy your Morrowind folder, the one with `Morrowind.ini` and `Data Files` in it, into
-   `switch/openmw` on the card.
+3. Copy everything in Morrowind's `Data Files` folder into `switch/openmw/data` on the card, and
+   `Morrowind.ini` into `switch/openmw`. The card then has `switch/openmw/data/Morrowind.esm` and
+   `switch/openmw/Morrowind.ini`.
 4. On the Switch 2, open the homebrew menu by holding R while starting a game, and start OpenMW.
 
 You need your own copy of Morrowind for PC. The Game of the Year Edition, on
