@@ -22,13 +22,15 @@ Installing
 1. Copy the "switch" folder from this zip to the root of the SD card. It merges with the "switch"
    folder that is already there, and you end up with "switch/openmw".
 
-2. Copy your Morrowind folder into "switch/openmw" on the SD card. It's the folder that has
-   "Morrowind.ini" and "Data Files" in it. With Steam it's "steamapps/common/Morrowind" (in Steam,
-   right-click the game, then Manage, then Browse local files). With GOG it's the folder the game
-   was installed to. The card then has
-   "switch/openmw/Morrowind/Data Files/Morrowind.esm".
+2. Find your Morrowind folder, the one that has "Morrowind.ini" and "Data Files" in it. With Steam
+   it's "steamapps/common/Morrowind" (in Steam, right-click the game, then Manage, then Browse local
+   files). With GOG it's the folder the game was installed to.
 
-3. On the Switch 2, open the homebrew menu by HOLDING R WHILE STARTING A GAME, and start OpenMW.
+3. Copy everything in its "Data Files" folder into "switch/openmw/data" on the SD card, and
+   "Morrowind.ini" into "switch/openmw". The card then has "switch/openmw/data/Morrowind.esm" and
+   "switch/openmw/Morrowind.ini".
+
+4. On the Switch 2, open the homebrew menu by HOLDING R WHILE STARTING A GAME, and start OpenMW.
 
 The first start takes a little longer: OpenMW sets itself up from Morrowind.ini. If a file is
 missing, it says which one.
